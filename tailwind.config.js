@@ -78,9 +78,27 @@ export default {
       },
       fontFamily: {
         // Inter Variable — self-hosted so the offline PWA shell keeps its type.
-        sans: ['"Inter Variable"', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['"Plus Jakarta Sans"', '"Inter Variable"', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['"Plus Jakarta Sans"', '"Inter Variable"', 'Inter', 'ui-sans-serif', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
         // Numbers: tabular alignment without monospace's visual noise.
         numeric: ['"Inter Variable"', 'Inter', 'ui-sans-serif', 'sans-serif'],
+      },
+      animation: {
+        'page-in': 'pageIn 0.32s cubic-bezier(0.16, 1, 0.3, 1)',
+        'card-in': 'cardIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both',
+        'float': 'float 4s ease-in-out infinite',
+        'gradient': 'gradientShift 6s ease infinite',
+        'shimmer': 'shimmer 2s infinite',
+        'pulse-ring': 'pulseRing 2s infinite',
+      },
+      keyframes: {
+        pageIn: { from: { opacity: '0', transform: 'translateY(10px) scale(0.995)' }, to: { opacity: '1', transform: 'translateY(0) scale(1)' } },
+        cardIn: { from: { opacity: '0', transform: 'translateY(14px) scale(0.98)' }, to: { opacity: '1', transform: 'translateY(0) scale(1)' } },
+        float: { '0%,100%': { transform: 'translateY(0px)' }, '50%': { transform: 'translateY(-8px)' } },
+        gradientShift: { '0%': { backgroundPosition: '0% 50%' }, '50%': { backgroundPosition: '100% 50%' }, '100%': { backgroundPosition: '0% 50%' } },
+        shimmer: { '0%': { backgroundPosition: '-200% 0' }, '100%': { backgroundPosition: '200% 0' } },
+        pulseRing: { '0%': { boxShadow: '0 0 0 0 rgba(79,70,229,0.45)' }, '70%': { boxShadow: '0 0 0 10px rgba(79,70,229,0)' }, '100%': { boxShadow: '0 0 0 0 rgba(79,70,229,0)' } },
       },
       boxShadow: {
         // Elevation ladder — dark mode relies on borders, not shadows.

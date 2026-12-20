@@ -50,7 +50,9 @@ export const Layout: React.FC<LayoutProps> = ({ currentPage, onNavigate, onSearc
           onToggleCollapse={handleToggleCollapse}
         />
         <main id="main-content" className="flex-1 p-3 sm:p-5 md:p-7 w-full max-w-[1700px] mx-auto min-w-0">
-          {children}
+          <div key={currentPage} className="animate-page-in">
+            {children}
+          </div>
         </main>
       </div>
     </div>

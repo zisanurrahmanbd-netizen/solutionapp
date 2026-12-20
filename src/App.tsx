@@ -21,6 +21,7 @@ import { QuickActions } from './components/QuickActions';
 import { WorkHubPage } from './pages/WorkHub';
 import { PowerBIDashboard } from './pages/PowerBIDashboard';
 import { BulkMessagesPage } from './pages/BulkMessages';
+import { BillingPage } from './pages/Billing';
 
 export const App: React.FC = () => {
   const { user, updateUserLocation } = useAuth();
@@ -97,6 +98,9 @@ export const App: React.FC = () => {
         return <FileUpdateExportPage onSelectCase={handleSelectCase} />;
       case 'bulk_messages':
         return <BulkMessagesPage />;
+      case 'billing':
+        if (user?.role !== 'admin') return <Dashboard onSelectCase={handleSelectCase} onNavigate={setCurrentPage} />;
+        return <BillingPage />;
       case 'cash_collected':
         return <TotalCashCollected onSelectCase={handleSelectCase} />;
       case 'team':
@@ -112,6 +116,7 @@ export const App: React.FC = () => {
     <Layout
       currentPage={currentPage}
       onNavigate={(page) => {
+        if (page === 'billing' && user?.role !== 'admin') page = 'dashboard';
         setSelectedCaseId(null);
         setCurrentPage(page);
       }}

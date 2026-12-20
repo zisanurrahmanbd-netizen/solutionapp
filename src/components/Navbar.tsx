@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { Sun, Moon, LogOut, Search, UserCheck, Shield, ChevronDown, Palette } from 'lucide-react';
+import { Sun, Moon, LogOut, Search, UserCheck, Shield, ChevronDown, Palette, Crown } from 'lucide-react';
 import { BrandingModal } from './BrandingModal';
 import { RolePermissionsModal } from './RolePermissionsModal';
 import { LanguageToggle } from './LanguageToggle';
@@ -27,7 +27,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onSearch, onMenuToggle, isCollap
 
   return (
     <>
-      <header className="sticky top-0 z-40 h-16 bg-white/80 dark:bg-black/80 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800 px-4 sm:px-6 flex items-center justify-between transition-colors">
+      <header className="sticky top-0 z-40 h-16 glass border-b border-indigo-100/60 dark:border-indigo-900/30 px-4 sm:px-6 flex items-center justify-between transition-colors shadow-sm">
         <div className="flex items-center gap-3 flex-1 max-w-md">
           {/* Mobile drawer toggle */}
           <button
@@ -55,7 +55,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onSearch, onMenuToggle, isCollap
               type="text"
               placeholder={t('top.search_placeholder', 'Quick search file #, customer, phone...')}
               onChange={(e) => onSearch?.(e.target.value)}
-              className="w-full pl-9 pr-4 py-1.5 text-xs rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-400/30 transition-all"
+              className="w-full pl-9 pr-4 py-1.5 text-xs rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/60 dark:border-indigo-800/40 text-zinc-800 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-400/40 transition-all"
             />
           </div>
         </div>
@@ -72,6 +72,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onSearch, onMenuToggle, isCollap
               <span className="hidden xl:inline">{t('top.permissions', 'Permissions')}</span>
             </button>
           )}
+
+          {/* SaaS plan badge */}
+          <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand-gradient text-white text-[10px] font-bold shadow-sm shadow-indigo-500/30">
+            <Crown className="w-3 h-3" />
+            Pro Plan
+          </span>
 
           {/* Admin Branding Customizer (respects manage_branding permission) */}
           {can('manage_branding') && (
@@ -102,7 +108,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onSearch, onMenuToggle, isCollap
               onClick={() => setShowUserMenu(!showUserMenu)}
               className="flex items-center gap-1.5 sm:gap-2 p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"
             >
-              <div className="w-8 h-8 rounded-xl bg-black dark:bg-white text-white dark:text-black flex items-center justify-center font-bold text-xs shadow-md flex-shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-brand-gradient text-white flex items-center justify-center font-bold text-xs shadow-md shadow-indigo-500/40 flex-shrink-0">
                 {user?.name.charAt(0)}
               </div>
               <div className="hidden lg:block text-left max-w-[110px] xl:max-w-[150px]">

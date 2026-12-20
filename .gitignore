@@ -8,3 +8,4 @@ vendor/
 .idea/
 dist/
 isolate/
+/freebuff-sites-build/

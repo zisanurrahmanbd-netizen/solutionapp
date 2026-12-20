@@ -20,6 +20,7 @@ import {
   Laptop,
   LayoutGrid,
   DollarSign,
+  CreditCard,
   BarChart3,
   FileDown,
   MessageSquareMore,
@@ -70,7 +71,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return { unverifiedCollectionsCount: user?.role === 'admin' ? unverified : 0, rejectedCountForUser: rejected };
   }, [user, currentPage]);
 
-  const navItems: { id: string; label: string; icon: any; perm: PermissionKey; badge?: number; section: string }[] = [
+  const navItems: { id: string; label: string; icon: any; perm: PermissionKey; badge?: number; section: string; adminOnly?: boolean }[] = [
     { id: "dashboard", label: t("nav.dashboard", "Dashboard"), icon: LayoutDashboard, perm: "view_dashboard", section: "Overview" },
     { id: "powerbi", label: "Graphs & Analytics", icon: BarChart3, perm: "view_powerbi", section: "Overview" },
     { id: "agent_profiles", label: "Agent Profiles", icon: UserRound, perm: "view_powerbi", section: "Overview" },
@@ -91,14 +92,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: "reports_perf", label: t("nav.reports_perf", "Agent Performance"), icon: TrendingUp, perm: "view_reports_perf", section: "Reports" },
     { id: "reports_expiry", label: t("nav.reports_expiry", "Expiry Tracker"), icon: CalendarClock, perm: "view_reports_expiry", section: "Reports" },
     { id: "reports_legal", label: t("nav.reports_legal", "Legal & Flagged Cases"), icon: ShieldAlert, perm: "view_reports_legal", section: "Reports" },
-    { 
-      id: "cash_collected", 
+        { id: "cash_collected", 
       label: "Total Cash Collected", 
       icon: DollarSign, 
       perm: "view_cash_collected",
       section: "Finance",
       badge: unverifiedCollectionsCount > 0 ? unverifiedCollectionsCount : (rejectedCountForUser > 0 ? rejectedCountForUser : undefined)
     },
+    { id: "billing", label: "Plans & Billing", icon: CreditCard, perm: "view_dashboard", section: "Finance", adminOnly: true },
     { 
       id: "team", 
       label: t("nav.team", "Team Management"), 
@@ -116,7 +117,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
   ];
 
-  const allowedItems = navItems.filter(item => user && can(item.perm));
+  const allowedItems = navItems.filter(item => user && can(item.perm) && (!item.adminOnly || user.role === 'admin'));
 
   return (
     <>
@@ -131,7 +132,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <aside
         className={`fixed top-0 bottom-0 left-0 z-50 ${
           isCollapsed ? "w-20" : "w-64"
-        } bg-white dark:bg-zinc-950 border-r border-zinc-200 dark:border-zinc-800 flex flex-col justify-between transition-all duration-300 ease-in-out lg:translate-x-0 ${
+        } glass border-r border-indigo-100/60 dark:border-indigo-900/30 flex flex-col justify-between transition-all duration-300 ease-in-out lg:translate-x-0 ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -142,7 +143,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div 
               onClick={onToggleCollapse}
               title={branding.headerText}
-              className="w-10 h-10 rounded-xl bg-black dark:bg-white text-white dark:text-black flex items-center justify-center text-lg shadow-lg overflow-hidden flex-shrink-0 cursor-pointer"
+              className="w-10 h-10 rounded-xl bg-brand-gradient text-white flex items-center justify-center text-lg shadow-lg shadow-indigo-500/40 overflow-hidden flex-shrink-0 cursor-pointer animate-pulse-ring"
             >
                 {branding.customLogoUrl ? (
                   <img src={branding.customLogoUrl} alt="Logo" className="w-full h-full object-cover" onError={(e) => (e.currentTarget.style.display = "none")} />
@@ -198,8 +199,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   title={isCollapsed ? item.label : undefined}
                   className={`w-full flex items-center ${isCollapsed ? "justify-center px-2 py-3" : "justify-between px-3.5 py-2.5"} rounded-2xl font-bold text-xs transition-all relative group ${
                     isActive
-                      ? "bg-black dark:bg-white text-white dark:text-black shadow-lg"
-                      : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-white"
+                      ? "bg-brand-gradient text-white shadow-lg shadow-indigo-500/30 ring-1 ring-indigo-400/40"
+                      : "text-zinc-600 dark:text-zinc-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 hover:text-indigo-700 dark:hover:text-indigo-300"
                   }`}
                 >
                   <div className={`flex items-center ${isCollapsed ? "justify-center" : "gap-3 truncate"}`}>
