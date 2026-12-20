@@ -8,6 +8,7 @@ import { LanguageToggle } from './LanguageToggle';
 import { useLanguage } from '../context/LanguageContext';
 import { usePermissions } from '../context/PermissionsContext';
 import { dataService } from '../services/dataService';
+import { formatExpiry } from '../services/subscriptionService';
 
 interface NavbarProps {
   onSearch?: (query: string) => void;
@@ -17,7 +18,7 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ onSearch, onMenuToggle, isCollapsed, onToggleCollapse }) => {
-  const { user, logout, users } = useAuth();
+  const { user, logout, users, subscription } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { t } = useLanguage();
   const { can } = usePermissions();
@@ -76,7 +77,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onSearch, onMenuToggle, isCollap
           {/* SaaS plan badge */}
           <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand-gradient text-white text-[10px] font-bold shadow-sm shadow-indigo-500/30">
             <Crown className="w-3 h-3" />
-            Pro Plan
+            {subscription.planName} Plan
           </span>
 
           {/* Admin Branding Customizer (respects manage_branding permission) */}
@@ -130,6 +131,14 @@ export const Navbar: React.FC<NavbarProps> = ({ onSearch, onMenuToggle, isCollap
                     <span className="text-[10px] text-slate-400">
                       {users.length} {users.length === 1 ? 'user' : 'users'} in system
                     </span>
+                  </div>
+                  <div className="mt-2 p-2 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/40">
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                      <Crown className="w-3 h-3" /> {subscription.planName} plan
+                    </div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      Expires {formatExpiry(subscription.expiresAt)}
+                    </div>
                   </div>
                 </div>
 

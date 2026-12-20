@@ -5,6 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { LanguageToggle } from '../components/LanguageToggle';
 import { useBranding } from '../context/BrandingContext';
 import { sendOtpToEmail } from '../services/emailService';
+import { formatExpiry } from '../services/subscriptionService';
 import {
   Lock, Mail, Eye, EyeOff, ArrowRight,
   Sun, Moon, ShieldCheck, KeyRound, RefreshCw, CheckCircle2, AlertCircle
@@ -12,8 +13,12 @@ import {
 
 type Step = 'credentials' | 'otp';
 
-export const Login: React.FC = () => {
-  const { login, verifyOtp, generateOtp } = useAuth();
+interface LoginProps {
+  onShowPlans?: () => void;
+}
+
+export const Login: React.FC<LoginProps> = ({ onShowPlans }) => {
+  const { login, verifyOtp, generateOtp, subscription, subscriptionExpired } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { branding } = useBranding();
   const { t } = useLanguage();
@@ -231,6 +236,29 @@ export const Login: React.FC = () => {
 
           <div className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 sm:p-8 shadow-xl transition-colors hover-lift">
 
+            {subscriptionExpired && !error && (
+              <div className="mb-5 p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-200">
+                <div className="flex items-start gap-2">
+                  <Lock className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                  <div className="flex-1">
+                    <p className="text-xs font-extrabold">Workspace plan expired</p>
+                    <p className="text-[11px] text-amber-700 dark:text-amber-300 mt-1 leading-relaxed">
+                      Your {subscription.planName} plan ended on {formatExpiry(subscription.expiresAt)}. All users are locked until the plan is renewed.
+                    </p>
+                    {onShowPlans && (
+                      <button
+                        type="button"
+                        onClick={onShowPlans}
+                        className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 text-white text-[11px] font-bold hover:bg-amber-600 transition-colors"
+                      >
+                        View plans & renew <ArrowRight className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {error && (
               <div className="mb-5 p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/80 border border-rose-200 dark:border-rose-800/80 text-rose-700 dark:text-rose-200 text-xs flex items-center gap-2 animate-in fade-in">
                 <AlertCircle className="w-4 h-4 text-rose-500 flex-shrink-0" />
@@ -397,6 +425,17 @@ export const Login: React.FC = () => {
           <p className="text-center text-[10px] text-slate-400 mt-6">
             {t('login.secure_footer', 'Secured with 2-step email verification • Authorized personnel only')}
           </p>
+          {onShowPlans && (
+            <div className="text-center mt-4">
+              <button
+                type="button"
+                onClick={onShowPlans}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+              >
+                View plans & pricing <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

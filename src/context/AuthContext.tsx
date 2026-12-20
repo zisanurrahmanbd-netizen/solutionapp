@@ -4,6 +4,16 @@ import { supabase } from '../lib/supabase';
 import { recordLoginSession, pingSession, terminateCurrentSession, isCurrentSessionRevoked } from '../services/sessionService';
 import { offlineQueue, LOCATION_PING_ENDPOINT } from '../services/offlineQueue';
 import type { LastFix } from '../services/offlineQueue';
+import {
+  WorkspaceSubscription,
+  PlanId,
+  DEFAULT_SUBSCRIPTION,
+  getCachedSubscription,
+  fetchSubscription,
+  activatePlan as activateWorkspacePlan,
+  isSubscriptionExpired,
+  formatExpiry,
+} from '../services/subscriptionService';
 
 // Last confirmed GPS fix, kept in module scope so the unload handlers wired by
 // startBackgroundPinger() can flush it even after the React tree that owns
@@ -138,6 +148,11 @@ interface OtpSession {
 interface AuthContextType {
   user: User | null;
   users: User[];
+  subscription: WorkspaceSubscription;
+  subscriptionLoading: boolean;
+  subscriptionExpired: boolean;
+  refreshSubscription: () => Promise<WorkspaceSubscription>;
+  activatePlan: (planId: PlanId, customer?: { agencyName?: string; contactEmail?: string; activatedBy?: string }) => Promise<WorkspaceSubscription>;
   login: (email: string, pass: string) => Promise<{ result: 'ok' | 'otp_required' | 'error'; error?: string }>;
   verifyOtp: (email: string, code: string) => Promise<{ success: boolean; error?: string }>;
   pendingEmail: string | null;
@@ -155,6 +170,9 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [users, setUsers] = useState<User[]>(getInitialUsers);
+  const [subscription, setSubscription] = useState<WorkspaceSubscription>(() => getCachedSubscription() || DEFAULT_SUBSCRIPTION);
+  const [subscriptionLoading, setSubscriptionLoading] = useState(true);
+  const subscriptionExpired = isSubscriptionExpired(subscription);
   const [user, setUser] = useState<User | null>(() => {
     try {
       const saved = localStorage.getItem('recovery_auth_user');
@@ -284,6 +302,65 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     localStorage.setItem('recovery_all_users', JSON.stringify(users));
   }, [users]);
+
+  // ── Workspace plan & automatic lock ───────────────────────────────────────
+  const refreshSubscription = useCallback(async (): Promise<WorkspaceSubscription> => {
+    try {
+      const next = await fetchSubscription();
+      setSubscription(next);
+      return next;
+    } catch (_) {
+      return getCachedSubscription() || DEFAULT_SUBSCRIPTION;
+    } finally {
+      setSubscriptionLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshSubscription();
+    const timer = setInterval(() => { refreshSubscription(); }, 30_000);
+    const onFocus = () => { refreshSubscription(); };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [refreshSubscription]);
+
+  const activatePlan = useCallback(async (
+    planId: PlanId,
+    customer?: { agencyName?: string; contactEmail?: string; activatedBy?: string }
+  ): Promise<WorkspaceSubscription> => {
+    const next = await activateWorkspacePlan(planId, customer);
+    setSubscription(next);
+    return next;
+  }, []);
+
+  // Lock every user the exact moment the plan expires.
+  useEffect(() => {
+    if (!isSubscriptionExpired(subscription)) return;
+    if (!user) return;
+    localStorage.removeItem('recovery_auth_user');
+    localStorage.removeItem('recovery_verified_devices');
+    setUser(null);
+    window.dispatchEvent(new CustomEvent('subscription_expired', {
+      detail: {
+        planName: subscription.planName,
+        expiresAt: subscription.expiresAt,
+        message: `Workspace plan expired on ${formatExpiry(subscription.expiresAt)}. Renew the plan to unlock access.`,
+      },
+    }));
+  }, [subscription, user]);
+
+  // Precise expiry timer (the 30s poll catches changes made on other devices).
+  useEffect(() => {
+    const ms = new Date(subscription.expiresAt).getTime() - Date.now();
+    if (ms <= 0 || ms > 2_147_483_647) return;
+    const timer = setTimeout(() => {
+      setSubscription(prev => ({ ...prev }));
+    }, ms + 100);
+    return () => clearTimeout(timer);
+  }, [subscription.expiresAt]);
 
   useEffect(() => {
     if (user) {
@@ -589,6 +666,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       found.role = 'admin';
     }
 
+    let currentSubscription = subscription;
+    try {
+      currentSubscription = await fetchSubscription();
+      setSubscription(currentSubscription);
+    } catch (_) {}
+    if (isSubscriptionExpired(currentSubscription)) {
+      return { result: 'error', error: `This workspace plan expired on ${formatExpiry(currentSubscription.expiresAt)}. Renew the plan to unlock access.` };
+    }
+
     const deviceKey = `${found.email}:${navigator.userAgent.slice(0, 60)}`;
     if (!verifiedDevices.has(deviceKey)) {
       setPendingEmail(found.email.toLowerCase());
@@ -634,6 +720,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     if (found.email.toLowerCase() === REAL_ADMIN.email.toLowerCase()) {
       found.role = 'admin';
+    }
+
+    let currentSubscription = subscription;
+    try {
+      currentSubscription = await fetchSubscription();
+      setSubscription(currentSubscription);
+    } catch (_) {}
+    if (isSubscriptionExpired(currentSubscription)) {
+      return { success: false, error: `This workspace plan expired on ${formatExpiry(currentSubscription.expiresAt)}. Renew the plan to unlock access.` };
     }
 
     const deviceKey = `${found.email}:${navigator.userAgent.slice(0, 60)}`;
@@ -790,6 +885,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   return (
     <AuthContext.Provider value={{
       user, users,
+      subscription, subscriptionLoading, subscriptionExpired,
+      refreshSubscription, activatePlan,
       login, verifyOtp, pendingEmail, generateOtp,
       logout,
       addUser, updateUser, deleteUser,

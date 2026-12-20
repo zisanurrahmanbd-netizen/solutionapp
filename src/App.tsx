@@ -22,6 +22,7 @@ import { WorkHubPage } from './pages/WorkHub';
 import { PowerBIDashboard } from './pages/PowerBIDashboard';
 import { BulkMessagesPage } from './pages/BulkMessages';
 import { BillingPage } from './pages/Billing';
+import { PublicSite } from './pages/PublicSite';
 
 export const App: React.FC = () => {
   const { user, updateUserLocation } = useAuth();
@@ -32,6 +33,9 @@ export const App: React.FC = () => {
   // propagates every change to all devices instantly.
   const [selectedCaseId, setSelectedCaseId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [publicView, setPublicView] = useState<'home' | 'login'>(() => {
+    try { return window.location.hash === '#login' ? 'login' : 'home'; } catch (_) { return 'home'; }
+  });
 
   // ── 24/7 Agent Tracking: background GPS pinger ─────────────────────────
   // Records every location update to location_pings (trail history) and
@@ -52,8 +56,17 @@ export const App: React.FC = () => {
     return cleanup;
   }, [user?.id, updateUserLocation]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // When the plan expires, the app locks and returns to the sign-in screen.
+  useEffect(() => {
+    const onSubscriptionExpired = () => setPublicView('login');
+    window.addEventListener('subscription_expired', onSubscriptionExpired);
+    return () => window.removeEventListener('subscription_expired', onSubscriptionExpired);
+  }, []);
+
   if (!user) {
-    return <Login />;
+    return publicView === 'login'
+      ? <Login onShowPlans={() => { setPublicView('home'); window.scrollTo({ top: 0, behavior: 'auto' }); }} />
+      : <PublicSite onSignIn={() => { setPublicView('login'); window.scrollTo({ top: 0, behavior: 'auto' }); }} />;
   }
 
   const handleSelectCase = (id: number) => {
