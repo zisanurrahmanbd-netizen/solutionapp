@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, CreditCard, Lock, X, ArrowRight, AlertCircle, CalendarClock } from 'lucide-react';
+import { CheckCircle2, ShieldCheck, Lock, X, ArrowRight, AlertCircle, CalendarClock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Plan, WorkspaceSubscription, formatExpiry } from '../services/subscriptionService';
 
@@ -9,7 +9,6 @@ interface PlanCheckoutModalProps {
   onClose: () => void;
   defaultAgencyName?: string;
   defaultEmail?: string;
-  activatedBy?: string;
   onSignIn?: () => void;
 }
 
@@ -19,12 +18,12 @@ export const PlanCheckoutModal: React.FC<PlanCheckoutModalProps> = ({
   onClose,
   defaultAgencyName = '',
   defaultEmail = '',
-  activatedBy,
   onSignIn,
 }) => {
   const { activatePlan } = useAuth();
   const [agencyName, setAgencyName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
+  const [activationCode, setActivationCode] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [activated, setActivated] = useState<WorkspaceSubscription | null>(null);
@@ -33,6 +32,7 @@ export const PlanCheckoutModal: React.FC<PlanCheckoutModalProps> = ({
     if (isOpen && plan) {
       setAgencyName(defaultAgencyName || '');
       setContactEmail(defaultEmail || '');
+      setActivationCode('');
       setError('');
       setSubmitting(false);
       setActivated(null);
@@ -57,12 +57,16 @@ export const PlanCheckoutModal: React.FC<PlanCheckoutModalProps> = ({
       setError('Enter a valid work email address.');
       return;
     }
+    if (!activationCode.trim()) {
+      setError('Enter the activation code you received after payment.');
+      return;
+    }
     setSubmitting(true);
     try {
       const subscription = await activatePlan(plan.id, {
         agencyName: agencyName.trim(),
         contactEmail: contactEmail.trim().toLowerCase(),
-        activatedBy,
+        activationCode: activationCode.trim(),
       });
       setActivated(subscription);
     } catch (err: any) {
@@ -226,12 +230,27 @@ export const PlanCheckoutModal: React.FC<PlanCheckoutModalProps> = ({
                   className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all font-medium"
                 />
               </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">Activation code</label>
+                <input
+                  type="text"
+                  value={activationCode}
+                  onChange={(e) => setActivationCode(e.target.value.toUpperCase())}
+                  placeholder="RC-XXXX-XXXX-XXXX"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all font-mono font-bold tracking-wider"
+                />
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+                  You receive a one-time code after payment is verified. Only a valid code can change the workspace plan.
+                </p>
+              </div>
             </div>
 
             <div className="mt-4 p-3 rounded-2xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 flex items-start gap-2">
-              <CreditCard className="w-4 h-4 text-slate-400 flex-shrink-0 mt-0.5" />
+              <ShieldCheck className="w-4 h-4 text-indigo-500 flex-shrink-0 mt-0.5" />
               <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                Online card payment is not connected yet. Confirming activates this plan immediately for this workspace.
+                Plan changes are checked by Supabase rules. Editing browser data cannot change the plan or unlock an expired workspace.
               </p>
             </div>
 

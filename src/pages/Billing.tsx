@@ -169,7 +169,7 @@ export const BillingPage: React.FC = () => {
       {/* Security note */}
       <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
         <Shield className="w-4 h-4 text-indigo-500 flex-shrink-0 mt-0.5" />
-        <span>Every plan has an expiry date and time. When the plan expires, all workspace users are locked automatically until the plan is renewed. Online payment is not connected yet; selecting a plan activates it directly.</span>
+        <span>Every plan has an expiry date and time. Expiry is enforced by Supabase rules using server time, so editing browser data cannot unlock the workspace. Plan changes need a one-time activation code issued after payment. Online card payment is not connected yet; contact support to verify payment and receive a code.</span>
       </div>
 
       <PlanCheckoutModal
@@ -178,7 +178,6 @@ export const BillingPage: React.FC = () => {
         onClose={() => setCheckoutPlan(null)}
         defaultAgencyName={subscription.agencyName || user?.name || ''}
         defaultEmail={subscription.contactEmail || user?.email || ''}
-        activatedBy={user?.name}
       />
     </div>
   );

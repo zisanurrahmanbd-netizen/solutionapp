@@ -10,9 +10,11 @@ import {
   DEFAULT_SUBSCRIPTION,
   getCachedSubscription,
   fetchSubscription,
+  fetchSubscriptionStrict,
   activatePlan as activateWorkspacePlan,
   isSubscriptionExpired,
   formatExpiry,
+  getEstimatedServerNow,
 } from '../services/subscriptionService';
 
 // Last confirmed GPS fix, kept in module scope so the unload handlers wired by
@@ -152,7 +154,7 @@ interface AuthContextType {
   subscriptionLoading: boolean;
   subscriptionExpired: boolean;
   refreshSubscription: () => Promise<WorkspaceSubscription>;
-  activatePlan: (planId: PlanId, customer?: { agencyName?: string; contactEmail?: string; activatedBy?: string }) => Promise<WorkspaceSubscription>;
+  activatePlan: (planId: PlanId, customer?: { agencyName?: string; contactEmail?: string; activationCode?: string }) => Promise<WorkspaceSubscription>;
   login: (email: string, pass: string) => Promise<{ result: 'ok' | 'otp_required' | 'error'; error?: string }>;
   verifyOtp: (email: string, code: string) => Promise<{ success: boolean; error?: string }>;
   pendingEmail: string | null;
@@ -329,7 +331,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const activatePlan = useCallback(async (
     planId: PlanId,
-    customer?: { agencyName?: string; contactEmail?: string; activatedBy?: string }
+    customer?: { agencyName?: string; contactEmail?: string; activationCode?: string }
   ): Promise<WorkspaceSubscription> => {
     const next = await activateWorkspacePlan(planId, customer);
     setSubscription(next);
@@ -352,9 +354,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }));
   }, [subscription, user]);
 
-  // Precise expiry timer (the 30s poll catches changes made on other devices).
+  // Precise expiry timer using the server clock (the 30s poll catches changes
+  // made on other devices). Supabase RLS also enforces expiry on the server.
   useEffect(() => {
-    const ms = new Date(subscription.expiresAt).getTime() - Date.now();
+    const ms = new Date(subscription.expiresAt).getTime() - getEstimatedServerNow();
     if (ms <= 0 || ms > 2_147_483_647) return;
     const timer = setTimeout(() => {
       setSubscription(prev => ({ ...prev }));
@@ -582,6 +585,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // ── Multi-Device Cross-Cloud Login ─────────────────────────────────────────
   const login = async (email: string, pass: string): Promise<{ result: 'ok' | 'otp_required' | 'error'; error?: string }> => {
+    // Verify the plan from the server before touching user data. If Supabase
+    // rules block the data tables, this still gives a clear expiry message.
+    let planStatus: WorkspaceSubscription;
+    try {
+      planStatus = await fetchSubscriptionStrict();
+      setSubscription(planStatus);
+    } catch (_) {
+      return { result: 'error', error: 'Could not verify the workspace plan from the server. Check your internet connection and try again.' };
+    }
+    if (isSubscriptionExpired(planStatus)) {
+      return { result: 'error', error: `This workspace plan expired on ${formatExpiry(planStatus.expiresAt)}. Renew the plan to unlock access.` };
+    }
+
     const cleanEmail = email.trim().toLowerCase();
     let found: User | null = null;
     let cloudError: string | null = null;
@@ -666,15 +682,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       found.role = 'admin';
     }
 
-    let currentSubscription = subscription;
-    try {
-      currentSubscription = await fetchSubscription();
-      setSubscription(currentSubscription);
-    } catch (_) {}
-    if (isSubscriptionExpired(currentSubscription)) {
-      return { result: 'error', error: `This workspace plan expired on ${formatExpiry(currentSubscription.expiresAt)}. Renew the plan to unlock access.` };
-    }
-
     const deviceKey = `${found.email}:${navigator.userAgent.slice(0, 60)}`;
     if (!verifiedDevices.has(deviceKey)) {
       setPendingEmail(found.email.toLowerCase());
@@ -722,13 +729,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       found.role = 'admin';
     }
 
-    let currentSubscription = subscription;
+    let planStatus: WorkspaceSubscription;
     try {
-      currentSubscription = await fetchSubscription();
-      setSubscription(currentSubscription);
-    } catch (_) {}
-    if (isSubscriptionExpired(currentSubscription)) {
-      return { success: false, error: `This workspace plan expired on ${formatExpiry(currentSubscription.expiresAt)}. Renew the plan to unlock access.` };
+      planStatus = await fetchSubscriptionStrict();
+      setSubscription(planStatus);
+    } catch (_) {
+      return { success: false, error: 'Could not verify the workspace plan from the server. Check your internet connection and try again.' };
+    }
+    if (isSubscriptionExpired(planStatus)) {
+      return { success: false, error: `This workspace plan expired on ${formatExpiry(planStatus.expiresAt)}. Renew the plan to unlock access.` };
     }
 
     const deviceKey = `${found.email}:${navigator.userAgent.slice(0, 60)}`;

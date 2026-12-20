@@ -1,5 +1,4 @@
 import { supabase } from '../lib/supabase';
-import { offlineQueue } from './offlineQueue';
 
 export type PlanId = 'starter' | 'pro' | 'enterprise';
 
@@ -73,16 +72,20 @@ export interface WorkspaceSubscription {
   contactEmail?: string;
   activatedBy?: string;
   updatedAt: string;
+  /** Server-computed flag from Supabase (database time). */
+  active?: boolean;
+  /** Database time when the plan was read. */
+  serverNow?: string;
 }
 
 export interface ActivatePlanCustomer {
   agencyName?: string;
   contactEmail?: string;
-  activatedBy?: string;
+  activationCode?: string;
 }
 
 const STORAGE_KEY = 'recovery_workspace_subscription';
-const CLOUD_KEY = 'workspace_subscription_v1';
+const LEGACY_CLOUD_KEY = 'workspace_subscription_v1';
 
 export const DEFAULT_SUBSCRIPTION: WorkspaceSubscription = {
   planId: 'pro',
@@ -94,6 +97,33 @@ export const DEFAULT_SUBSCRIPTION: WorkspaceSubscription = {
   agencyName: 'Current workspace',
   updatedAt: '2026-12-20T00:00:00+06:00',
 };
+
+// The database sends its own time. Use it for the local countdown so changing
+// the device clock does not move the expiry lock. Supabase RLS still enforces
+// the real lock on the server using now().
+let serverClock: { serverNowMs: number; perfAt: number } | null = null;
+
+function setServerClock(serverNow?: string | null): void {
+  if (!serverNow) {
+    serverClock = null;
+    return;
+  }
+  const ms = new Date(serverNow).getTime();
+  if (Number.isNaN(ms)) {
+    serverClock = null;
+    return;
+  }
+  serverClock = {
+    serverNowMs: ms,
+    perfAt: typeof performance !== 'undefined' ? performance.now() : Date.now(),
+  };
+}
+
+export function getEstimatedServerNow(): number {
+  if (!serverClock) return Date.now();
+  const perfNow = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  return serverClock.serverNowMs + (perfNow - serverClock.perfAt);
+}
 
 export function getPlan(planId: string | null | undefined): Plan | undefined {
   return PLANS.find((p) => p.id === planId);
@@ -125,6 +155,8 @@ function normalize(raw: any): WorkspaceSubscription | null {
     contactEmail: typeof raw.contactEmail === 'string' ? raw.contactEmail : undefined,
     activatedBy: typeof raw.activatedBy === 'string' ? raw.activatedBy : undefined,
     updatedAt: toIso(raw.updatedAt) || new Date().toISOString(),
+    active: typeof raw.active === 'boolean' ? raw.active : undefined,
+    serverNow: typeof raw.serverNow === 'string' ? raw.serverNow : undefined,
   };
 }
 
@@ -136,6 +168,17 @@ function parseDefinition(definition: any): WorkspaceSubscription | null {
   } catch {
     return null;
   }
+}
+
+function isMissingRpcError(error: any): boolean {
+  const code = String(error?.code || '');
+  const message = String(error?.message || '').toLowerCase();
+  return (
+    code === 'PGRST202' ||
+    code === '42883' ||
+    message.includes('could not find the function') ||
+    (message.includes('does not exist') && message.includes('function'))
+  );
 }
 
 export function getCachedSubscription(): WorkspaceSubscription | null {
@@ -154,7 +197,10 @@ export function cacheSubscription(subscription: WorkspaceSubscription): void {
   } catch (_) {}
 }
 
-export function isSubscriptionExpired(subscription: WorkspaceSubscription | null | undefined, at: number = Date.now()): boolean {
+export function isSubscriptionExpired(
+  subscription: WorkspaceSubscription | null | undefined,
+  at: number = getEstimatedServerNow()
+): boolean {
   if (!subscription) return false;
   const expiry = new Date(subscription.expiresAt).getTime();
   if (Number.isNaN(expiry)) return false;
@@ -177,16 +223,18 @@ export function getPlanForSubscription(subscription: WorkspaceSubscription): Pla
   return getPlan(subscription.planId) || PLANS[1];
 }
 
-export async function fetchSubscription(): Promise<WorkspaceSubscription> {
+async function fetchLegacySubscription(): Promise<WorkspaceSubscription> {
+  // Only used when the secure SQL migration has not been applied yet.
   try {
     const { data, error } = await supabase
       .from('file_templates')
       .select('definition')
-      .eq('template_key', CLOUD_KEY)
+      .eq('template_key', LEGACY_CLOUD_KEY)
       .maybeSingle();
     if (!error && data?.definition) {
       const parsed = parseDefinition(data.definition);
       if (parsed) {
+        setServerClock(null);
         cacheSubscription(parsed);
         return parsed;
       }
@@ -195,6 +243,48 @@ export async function fetchSubscription(): Promise<WorkspaceSubscription> {
   return getCachedSubscription() || DEFAULT_SUBSCRIPTION;
 }
 
+async function fetchServerSubscription(): Promise<WorkspaceSubscription> {
+  const { data, error } = await supabase.rpc('get_workspace_subscription');
+  if (error) throw error;
+  if (!data) {
+    throw new Error('No workspace plan was found. Apply supabase_subscription_lock.sql in Supabase.');
+  }
+  const parsed = normalize(data);
+  if (!parsed) {
+    throw new Error('The server returned an invalid workspace plan.');
+  }
+  setServerClock(parsed.serverNow);
+  cacheSubscription(parsed);
+  return parsed;
+}
+
+/** UI read. Falls back to the last cached copy only if the server is unreachable. */
+export async function fetchSubscription(): Promise<WorkspaceSubscription> {
+  try {
+    return await fetchServerSubscription();
+  } catch (error: any) {
+    if (isMissingRpcError(error)) return fetchLegacySubscription();
+    return getCachedSubscription() || DEFAULT_SUBSCRIPTION;
+  }
+}
+
+/**
+ * Sign-in check. Requires the server plan. A cached or edited browser copy
+ * cannot unlock the workspace. Falls back to legacy only before migration.
+ */
+export async function fetchSubscriptionStrict(): Promise<WorkspaceSubscription> {
+  try {
+    return await fetchServerSubscription();
+  } catch (error: any) {
+    if (isMissingRpcError(error)) return fetchLegacySubscription();
+    throw error;
+  }
+}
+
+/**
+ * Plan changes go through a Supabase SECURITY DEFINER function and require a
+ * one-time activation code issued by the trusted server after payment.
+ */
 export async function activatePlan(planId: PlanId, customer: ActivatePlanCustomer = {}): Promise<WorkspaceSubscription> {
   const plan = getPlan(planId);
   if (!plan) throw new Error('Unknown plan.');
@@ -202,31 +292,30 @@ export async function activatePlan(planId: PlanId, customer: ActivatePlanCustome
     throw new Error('This plan needs a custom contract. Please contact our team to activate it.');
   }
 
-  const now = new Date();
-  const expiresAt = new Date(now.getTime() + plan.durationDays * 24 * 60 * 60 * 1000);
-  const subscription: WorkspaceSubscription = {
-    planId: plan.id,
-    planName: plan.name,
-    price: plan.price,
-    billingCycle: plan.durationDays === 14 ? '14-day trial' : 'Monthly',
-    startedAt: now.toISOString(),
-    expiresAt: expiresAt.toISOString(),
-    agencyName: customer.agencyName?.trim() || undefined,
-    contactEmail: customer.contactEmail?.trim().toLowerCase() || undefined,
-    activatedBy: customer.activatedBy?.trim() || undefined,
-    updatedAt: now.toISOString(),
-  };
-
-  const result = await offlineQueue.run({
-    kind: 'upsert',
-    table: 'file_templates',
-    rows: [{ template_key: CLOUD_KEY, definition: JSON.stringify(subscription), updated_at: subscription.updatedAt }],
-    onConflict: 'template_key',
-  });
-  if (result.error) {
-    throw new Error(`Could not save the plan to the cloud: ${result.error}`);
+  const code = (customer.activationCode || '').trim();
+  if (!code) {
+    throw new Error('Enter the activation code you received after payment.');
   }
 
-  cacheSubscription(subscription);
-  return subscription;
+  const { data, error } = await supabase.rpc('activate_workspace_plan', {
+    p_code: code,
+    p_plan_id: plan.id,
+    p_agency_name: (customer.agencyName || '').trim(),
+    p_contact_email: (customer.contactEmail || '').trim().toLowerCase(),
+  });
+
+  if (error) {
+    if (isMissingRpcError(error)) {
+      throw new Error('Secure plan activation is not set up yet. Run supabase_subscription_lock.sql in Supabase.');
+    }
+    throw new Error(error.message || 'Could not activate the plan.');
+  }
+
+  const parsed = normalize(data);
+  if (!parsed) {
+    throw new Error('The server returned an invalid plan.');
+  }
+  setServerClock(parsed.serverNow);
+  cacheSubscription(parsed);
+  return parsed;
 }

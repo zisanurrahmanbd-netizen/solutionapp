@@ -40,8 +40,8 @@ const STEPS = [
     text: 'Compare Starter, Pro and Enterprise. See the price, features and expiry rule before you activate.',
   },
   {
-    title: 'Activate in one step',
-    text: 'Enter your agency name and work email. The plan and its expiry time are saved to your workspace.',
+    title: 'Activate with your code',
+    text: 'After payment is verified, enter your agency details and one-time activation code. Only a valid code can change the plan.',
   },
   {
     title: 'Run your team',
@@ -351,7 +351,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
           ))}
         </div>
         <p className="text-center text-[11px] text-slate-500 dark:text-slate-400 mt-6 max-w-2xl mx-auto">
-          Online card payment is not connected yet. Selecting a self-serve plan activates it directly and saves the expiry date and time to the workspace.
+          Online card payment is not connected yet. After payment is verified, our team gives you a one-time activation code. Supabase rules check the code and enforce the expiry date and time using server time.
         </p>
       </section>
 

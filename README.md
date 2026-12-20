@@ -226,5 +226,25 @@ The endpoint (`api/ai.py`) uses `https://api.routerplus.com/v1` for GPT/Gemini a
 
 ---
 
+## 🔒 Plan Security & Expiry Lock
+
+Run [`supabase_subscription_lock.sql`](supabase_subscription_lock.sql) once in **Supabase Dashboard → SQL Editor**.
+
+After this:
+- Browsers read the plan only through `get_workspace_subscription()`.
+- Browsers cannot write `workspace_subscription` or `plan_activation_codes`.
+- Supabase RLS blocks all app data when `expires_at <= now()` using database time.
+- Only a valid one-time activation code can change the plan.
+
+After you verify a payment, issue a code in the SQL editor:
+
+```sql
+SELECT public.issue_plan_activation_code('pro', 'Agency Name', 'billing@agency.com', 'payment-reference-123');
+```
+
+Give the returned code to the buyer. They enter it on the website to activate or renew the plan. The code issuer is revoked from `anon` and `authenticated`; only `service_role` or the SQL editor can run it. Online card payment is not connected yet.
+
+---
+
 ## 📄 License
 Open-source software licensed under the [MIT license](LICENSE).
