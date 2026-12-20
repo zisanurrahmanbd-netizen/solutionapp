@@ -5,6 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { dataService, PtpAlertItem } from '../services/dataService';
 import { StatusBadge } from '../components/StatusBadge';
 import { StatCard } from '../components/ui/StatCard';
+import { AiRecoveryBrief } from '../components/AiRecoveryBrief';
 import { formatDate } from '../services/dateFormat';
 import {
   Chart as ChartJS,
@@ -372,6 +373,41 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSelectCase, onNavigate }
           icon={<TrendingUp className="w-4 h-4" />}
         />
       </div>
+
+      {/* AI Recovery Brief (RouterPlus) */}
+      <AiRecoveryBrief
+        portfolio={{
+          snapshotDate: new Date().toISOString().slice(0, 10),
+          summary: {
+            totalFiles: summary.total_files,
+            activeFiles: summary.active_files,
+            expiringSoon: summary.expiring_soon_count,
+            expired: summary.expired_count,
+            settled: summary.settled_count,
+            totalOutstandingBdt: summary.total_outstanding,
+            totalCollectedBdt: summary.total_collected,
+            recoveryRatePct: summary.total_outstanding > 0
+              ? Number(((summary.total_collected / summary.total_outstanding) * 100).toFixed(1))
+              : 0,
+            todayCommitments: todayPtps.length,
+            missedCommitments: missedPtps.length,
+            unallocatedFiles: unallocatedCases.length,
+            unallocatedOutstandingBdt: unallocatedOutstanding,
+          },
+          bankDistribution: charts.files_by_bank.labels.slice(0, 8).map((label: string, i: number) => ({
+            bank: label,
+            cases: charts.files_by_bank.counts[i],
+            outstandingBdt: charts.files_by_bank.outstandings[i],
+          })),
+          expiringCases: expiringCases.map((c: any) => ({
+            bank: c.bank_name || c.extra_attributes?.BANK_NAME || c.bank?.name || 'Bank',
+            product: c.product_name || c.extra_attributes?.FILE_TYPE || c.product?.name || 'Recovery case',
+            outstandingBdt: c.outstanding_amount,
+            expiryDate: c.expiry_date,
+            status: c.status,
+          })),
+        }}
+      />
 
       {/* Charts row — donut portfolio share + 7-day collections bar */}
       {user?.role !== 'agent' && charts.files_by_bank.labels.length > 0 && (() => {

@@ -208,5 +208,23 @@ bank-recovery-system/
 
 ---
 
+---
+
+## 🤖 AI Recovery Brief (RouterPlus)
+
+The dashboard includes an **AI Recovery Brief** panel. It uses one RouterPlus API key for GPT, Gemini, and Claude models through the RouterPlus gateway.
+
+**Before any test call:** add at least **$25** in credit at [RouterPlus Billing](https://app.routerplus.com/console/billing). RouterPlus matches your first $100. The agent does not pay for you.
+
+1. Create a key at [RouterPlus API Keys](https://app.routerplus.com/console/keys).
+2. Copy `.env.example` to `.env` and set `ROUTERPLUS_API_KEY` (server only — never in client code).
+3. Install the Python API packages: `pip install -r requirements.txt`.
+4. Start the AI API from the project root: `python api/ai.py` (listens on port `5001`).
+5. Start the web app: `npm run dev`. Vite proxies `/api/ai` to the local AI API.
+
+The endpoint (`api/ai.py`) uses `https://api.routerplus.com/v1` for GPT/Gemini and `https://api.routerplus.com` for Claude. It sends `max_tokens` on every call and does not retry. If RouterPlus returns `429 insufficient_quota`, the panel shows the billing link and asks for credit instead of retrying.
+
+---
+
 ## 📄 License
 Open-source software licensed under the [MIT license](LICENSE).
