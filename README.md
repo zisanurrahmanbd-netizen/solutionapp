@@ -244,6 +244,67 @@ SELECT public.issue_plan_activation_code('pro', 'Agency Name', 'billing@agency.c
 
 Give the returned code to the buyer. They enter it on the website to activate or renew the plan. The code issuer is revoked from `anon` and `authenticated`; only `service_role` or the SQL editor can run it. Online card payment is not connected yet.
 
+### Payment webhook (automatic activation code)
+
+The Edge Function `payment-webhook` issues the activation code automatically after a verified paid event. It uses a signed webhook, so it works with a payment service or a payment relay that signs requests.
+
+1. Run [`supabase_payment_webhook.sql`](supabase_payment_webhook.sql) in **Supabase Dashboard → SQL Editor** after `supabase_subscription_lock.sql`.
+2. Set a server-only secret of 32 or more random characters:
+
+   ```bash
+   npx supabase secrets set PAYMENT_WEBHOOK_SECRET="$(openssl rand -hex 32)" --project-ref qjcuzydfxbdhepcumale
+   ```
+
+   Or add `PAYMENT_WEBHOOK_SECRET` in **Supabase Dashboard → Edge Functions → Secrets**.
+3. Deploy the function:
+
+   ```bash
+   npx supabase functions deploy payment-webhook --project-ref qjcuzydfxbdhepcumale
+   ```
+
+   [`supabase/config.toml`](supabase/config.toml) sets `verify_jwt = false` for this function because payment services do not send a Supabase login token. The HMAC signature is the authentication.
+4. Set your payment service or payment relay to POST to:
+
+   `https://qjcuzydfxbdhepcumale.supabase.co/functions/v1/payment-webhook`
+
+Send these headers:
+- `x-webhook-timestamp`: current Unix time in seconds.
+- `x-webhook-signature`: `sha256=<hex HMAC-SHA256(secret, timestamp + "." + raw_body)>`.
+
+Send this JSON body:
+
+```json
+{
+  "id": "evt_123",
+  "type": "payment.paid",
+  "data": {
+    "paymentId": "pay_123",
+    "planId": "pro",
+    "amount": 4999,
+    "currency": "BDT",
+    "agencyName": "Agency Name",
+    "email": "billing@agency.com"
+  }
+}
+```
+
+The function rejects a bad signature, a timestamp older than 5 minutes, a non-paid event, the wrong plan, currency, or amount, and a missing agency or buyer email. It also rejects a repeat event id or repeat payment id without issuing a second code; a retry returns the first code.
+
+The response includes `activationCode`. Send that code to the buyer. The buyer enters it on the website to activate or renew the plan. This function does not send email by itself.
+
+Test with curl:
+
+```bash
+body='{"id":"evt_1","type":"payment.paid","data":{"paymentId":"pay_1","planId":"pro","amount":4999,"currency":"BDT","agencyName":"Test Agency","email":"test@example.com"}}'
+ts=$(date +%s)
+sig=$(printf '%s.%s' "$ts" "$body" | openssl dgst -sha256 -hmac "$PAYMENT_WEBHOOK_SECRET" -hex | sed 's/^.* //')
+curl -X POST "https://qjcuzydfxbdhepcumale.supabase.co/functions/v1/payment-webhook" \
+  -H "Content-Type: application/json" \
+  -H "x-webhook-timestamp: $ts" \
+  -H "x-webhook-signature: sha256=$sig" \
+  --data "$body"
+```
+
 ---
 
 ## 📄 License

@@ -11,4 +11,5 @@ vendor/
 .idea/
 dist/
 isolate/
+supabase/.temp/
 /freebuff-sites-build/
