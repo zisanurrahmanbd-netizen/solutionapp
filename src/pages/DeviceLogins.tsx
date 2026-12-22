@@ -1,5 +1,5 @@
 ﻿import React, { useState, useEffect, useMemo } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isCompanyOwner } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { 
   getAllLoginSessions, 
@@ -312,7 +312,7 @@ export const DeviceLoginsPage: React.FC = () => {
 
                       {/* Action */}
                       <td className="py-3 px-4 text-right">
-                        {user?.role === 'admin' && (
+                        {isCompanyOwner(user) && (
                           <button
                             onClick={() => handleRevoke(s.id, `${s.user_name} (${s.device_name})`)}
                             disabled={revokingId === s.id}

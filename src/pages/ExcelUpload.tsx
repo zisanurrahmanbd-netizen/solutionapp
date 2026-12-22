@@ -11,7 +11,7 @@ import {
   Trash2,
   ArrowRight,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isCompanyOwner } from '../context/AuthContext';
 import { dataService } from '../services/dataService';
 import {
   mapRowToCaseData,
@@ -33,7 +33,7 @@ interface Breakdown {
 
 export const ExcelUploadPage: React.FC = () => {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = isCompanyOwner(user);
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
   const [processing, setProcessing] = useState(false);

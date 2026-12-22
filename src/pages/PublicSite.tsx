@@ -1,394 +1,1023 @@
-import React, { useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  ArrowRight,
-  BarChart3,
-  CalendarClock,
+  ArrowUpRight,
   Check,
-  CreditCard,
-  Crown,
-  FolderKanban,
-  Lock,
-  MapPin,
-  Moon,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-  Sun,
-  Users,
-  Zap,
+  Plus,
+  Quote,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
 import { useBranding } from '../context/BrandingContext';
 import { useToast } from '../components/ui/Toast';
 import { PlanCheckoutModal } from '../components/PlanCheckoutModal';
+import { PaymentResultModal } from '../components/PaymentResultModal';
 import {
   PLANS,
+  CUSTOM_PLAN_CARD,
   Plan,
-  formatExpiry,
-  getPlanForSubscription,
-  isSubscriptionExpired,
 } from '../services/subscriptionService';
 
 interface PublicSiteProps {
   onSignIn: () => void;
 }
 
-const STEPS = [
+const APPROACH = [
   {
-    title: 'Choose a plan',
-    text: 'Compare Starter, Pro and Enterprise. See the price, features and expiry rule before you activate.',
+    n: '1',
+    title: 'Choose & Activate',
+    text: 'Pick Starter, Pro, Premium or Custom. See the price, the functions and the expiry rule before you start.',
   },
   {
-    title: 'Activate with your code',
-    text: 'After payment is verified, enter your agency details and one-time activation code. Only a valid code can change the plan.',
+    n: '2',
+    title: 'Add Your Company',
+    text: 'Our admin creates your company, assigns users and sets your package limits with you.',
   },
   {
-    title: 'Run your team',
-    text: 'Track cases, agents, collections, live GPS and reports in one simple workspace.',
+    n: '3',
+    title: 'Run Your Team',
+    text: 'Company Owner, Manager and Agent roles work together inside one workspace for files, collections and reports.',
   },
   {
-    title: 'Auto-lock at expiry',
-    text: 'On the expiry date and time, every user is signed out and blocked automatically.',
+    n: '4',
+    title: 'Stay in Control',
+    text: 'Track progress in real time and renew any time. The workspace locks automatically when the plan ends.',
   },
 ];
 
-const REASONS = [
+const SERVICES = [
   {
-    icon: FolderKanban,
-    title: 'Built for recovery agencies',
-    text: 'Track bank and MNC files, expiry dates, agents and collections in one place.',
+    title: 'Recovery & Collection Operations',
+    text: 'Track bank and MNC files, agents, collections and reports in one clear workspace.',
+    img: '/images/team.jpg',
   },
   {
-    icon: MapPin,
-    title: 'Live agent tracking',
-    text: 'See agent locations and device sessions across your team.',
+    title: 'Live Field Tracking',
+    text: 'See agent locations, device sessions and visit updates across your team as work happens.',
+    img: '/images/hero-3.jpg',
   },
   {
-    icon: BarChart3,
-    title: 'Reports that matter',
-    text: 'Agent performance, expiry matrix and collection reports ready to export.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Role-based access',
-    text: 'Admins, managers, CS and agents see only what they need.',
-  },
-  {
-    icon: CreditCard,
-    title: 'Simple plan control',
-    text: 'Every purchase shows the plan, start date and expiry date in plain language.',
-  },
-  {
-    icon: Lock,
-    title: 'Automatic expiry lock',
-    text: 'No manual cleanup. The workspace locks itself when the plan ends.',
+    title: 'Plan & Access Control',
+    text: 'Give every company clear roles, expiry dates and automatic lock rules you can trust.',
+    img: '/images/challenge.jpg',
   },
 ];
+
+const INDUSTRIES = [
+  { label: 'Banks & NBFIs', cls: 'bg-[#4059ff] text-white' },
+  { label: 'Recovery Agencies', cls: 'bg-[#ffd57e] text-[#111]' },
+  { label: 'Fintech', cls: 'bg-[#ffb39d] text-[#111]' },
+  { label: 'Leasing & Finance', cls: 'bg-[#8bd3c7] text-[#111]' },
+  { label: 'Credit Card Ops', cls: 'bg-[#ffc9cc] text-[#111]' },
+  { label: 'Telecom', cls: 'bg-[#ff5a36] text-white' },
+  { label: 'Retail & E-commerce', cls: 'bg-[#8fc4ff] text-white' },
+  { label: 'Corporates', cls: 'bg-[#3f55d9] text-white' },
+];
+
+const CLIENT_NAMES = [
+  'BANK RECOVERY',
+  'FIELD COLLECTION',
+  'CONTACT VERIFY',
+  'LEGAL DESK',
+  'CREDIT OPS',
+  'RECOVERY TEAMS',
+];
+
+const TESTIMONIALS = [
+  {
+    quote: 'RecoveryCORE keeps our files, agents and collections in one place. We can see every plan and expiry date without a spreadsheet.',
+    by: 'Head of Collections, Bank',
+    img: '/images/hero-1.jpg',
+  },
+  {
+    quote: 'The role system is clear. Company owners, managers and agents see only what they need, and the workspace locks on time.',
+    by: 'Operations Lead, Recovery Agency',
+    img: '/images/challenge.jpg',
+  },
+];
+
+const Tag: React.FC<{ children: React.ReactNode; light?: boolean }> = ({ children, light }) => (
+  <span
+    className={`inline-block rounded-[4px] px-2.5 py-1 text-[11px] font-semibold uppercase leading-none tracking-[0.06em] ${
+      light ? 'bg-white text-black' : 'bg-black text-white'
+    }`}
+  >
+    {children}
+  </span>
+);
 
 export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
-  const { subscription } = useAuth();
-  const { theme, toggleTheme } = useTheme();
-  const { branding } = useBranding();
   const { showToast } = useToast();
+  const { branding } = useBranding();
   const [checkoutPlan, setCheckoutPlan] = useState<Plan | null>(null);
+  const [showHeader, setShowHeader] = useState(true);
+  const [cursorDotOn, setCursorDotOn] = useState(false);
+  const lastScrollY = useRef(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const cursorDotRef = useRef<HTMLDivElement>(null);
+  const statementsRef = useRef<HTMLElement>(null);
+  const statementOneRef = useRef<HTMLDivElement>(null);
+  const statementTwoRef = useRef<HTMLDivElement>(null);
 
-  const currentPlan = getPlanForSubscription(subscription);
-  const expired = isSubscriptionExpired(subscription);
+  // Scroll zoom-out on every landing photo, with lag for a smooth feel.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    type ZoomItem = {
+      frame: Element;
+      img: HTMLImageElement;
+      top: number;
+      current: number;
+      target: number;
+      written: number;
+    };
+
+    const items: ZoomItem[] = [];
+    root.querySelectorAll('[data-scroll-zoom]').forEach((frame) => {
+      const img = frame.querySelector('img');
+      if (!img) return;
+      img.classList.add('scroll-zoom');
+      items.push({ frame, img, top: 0, current: 1.25, target: 1.25, written: 1.25 });
+    });
+    if (!items.length) return;
+
+    let raf = 0;
+    let running = false;
+    let vh = window.innerHeight || 1;
+    let lastTime = 0;
+
+    // Measure the untransformed wrappers once per scroll burst, so the loop reads no layout.
+    const measure = () => {
+      vh = window.innerHeight || 1;
+      for (const item of items) {
+        item.top = item.frame.getBoundingClientRect().top + window.scrollY;
+      }
+    };
+
+    const apply = (item: ZoomItem, value: number) => {
+      item.img.style.transform = `translate3d(0, 0, 0) scale(${value.toFixed(4)})`;
+      item.written = value;
+    };
+
+    const readTargets = () => {
+      for (const item of items) {
+        const rectTop = item.top - window.scrollY;
+        const progress = Math.min(1, Math.max(0, (vh - rectTop) / (vh * 0.9)));
+        item.target = 1.25 - progress * 0.25;
+      }
+    };
+
+    const tick = (now: number) => {
+      if (!lastTime) lastTime = now;
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      readTargets();
+      // Exponential ease: same feel on 60 Hz and 120 Hz screens.
+      const k = 1 - Math.exp(-dt * 6);
+      let moving = false;
+      for (const item of items) {
+        item.current += (item.target - item.current) * k;
+        const done = Math.abs(item.target - item.current) < 0.0002;
+        if (done) item.current = item.target;
+        if (Math.abs(item.current - item.written) > 0.00005) apply(item, item.current);
+        if (!done) moving = true;
+      }
+      if (!moving) {
+        running = false;
+        for (const item of items) item.img.style.willChange = 'auto';
+        return;
+      }
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    const requestFrame = () => {
+      if (running || document.hidden) return;
+      measure();
+      readTargets();
+      let needsWork = false;
+      for (const item of items) {
+        if (Math.abs(item.target - item.current) > 0.0002) needsWork = true;
+      }
+      if (!needsWork) return;
+      for (const item of items) item.img.style.willChange = 'transform';
+      running = true;
+      lastTime = 0;
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    measure();
+    readTargets();
+    for (const item of items) {
+      item.current = item.target;
+      apply(item, item.current);
+    }
+
+    const onScroll = () => requestFrame();
+    const onResize = () => requestFrame();
+    const onVisibility = () => {
+      if (document.hidden) {
+        window.cancelAnimationFrame(raf);
+        running = false;
+      } else {
+        requestFrame();
+      }
+    };
+    const fontsReady = document.fonts?.ready;
+    if (fontsReady) fontsReady.then(() => requestFrame()).catch(() => undefined);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('load', onResize);
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      running = false;
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('load', onResize);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
+  // Pinned story: the section holds still while statement 1 then statement 2 show up.
+  useLayoutEffect(() => {
+    const section = statementsRef.current;
+    const textOne = statementOneRef.current;
+    const textTwo = statementTwoRef.current;
+    if (!section || !textOne || !textTwo) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      textOne.style.opacity = '0';
+      textTwo.style.opacity = '1';
+      return;
+    }
+
+    let raf = 0;
+    let running = false;
+    let sectionTop = 0;
+    let travel = 1;
+    let vh = window.innerHeight || 1;
+    let p = 0;
+    let lastTime = 0;
+
+    const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+    const smooth = (t: number) => t * t * (3 - 2 * t);
+
+    const measure = () => {
+      vh = window.innerHeight || 1;
+      sectionTop = section.getBoundingClientRect().top + window.scrollY;
+      travel = Math.max(1, section.offsetHeight - vh);
+    };
+
+    const readTarget = () => clamp01((window.scrollY - sectionTop) / travel);
+
+    const paint = () => {
+      const inOne = smooth(clamp01((p - 0.02) / 0.16));
+      const outOne = smooth(clamp01((p - 0.38) / 0.12));
+      const inTwo = smooth(clamp01((p - 0.52) / 0.16));
+      textOne.style.opacity = (inOne * (1 - outOne)).toFixed(3);
+      textOne.style.transform = `translate3d(0, ${((1 - inOne) * 44 - outOne * 36).toFixed(2)}px, 0)`;
+      textTwo.style.opacity = inTwo.toFixed(3);
+      textTwo.style.transform = `translate3d(0, ${((1 - inTwo) * 44).toFixed(2)}px, 0)`;
+    };
+
+    const tick = (now: number) => {
+      if (!lastTime) lastTime = now;
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const target = readTarget();
+      // Exponential ease: same feel on 60 Hz and 120 Hz screens.
+      p += (target - p) * (1 - Math.exp(-dt * 7));
+      const done = Math.abs(target - p) < 0.0002;
+      if (done) p = target;
+      paint();
+      if (done) {
+        running = false;
+        return;
+      }
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    const requestFrame = () => {
+      if (running || document.hidden) return;
+      measure();
+      running = true;
+      lastTime = 0;
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    measure();
+    p = readTarget();
+    paint();
+
+    const onScroll = () => requestFrame();
+    const onResize = () => {
+      measure();
+      p = readTarget();
+      paint();
+      requestFrame();
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        window.cancelAnimationFrame(raf);
+        running = false;
+      } else {
+        requestFrame();
+      }
+    };
+    const fontsReady = document.fonts?.ready;
+    if (fontsReady) fontsReady.then(() => onResize()).catch(() => undefined);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('load', onResize);
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      running = false;
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('load', onResize);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
+  // Approach cards slide up into place, one after the other, as they scroll into view.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const targets = Array.from(root.querySelectorAll<HTMLElement>('[data-reveal]'));
+    if (!targets.length) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || typeof IntersectionObserver === 'undefined') {
+      targets.forEach((el) => el.classList.add('is-in'));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        visible.forEach((entry, i) => {
+          const el = entry.target as HTMLElement;
+          el.style.transitionDelay = `${i * 100}ms`;
+          el.classList.add('is-in');
+          io.unobserve(el);
+        });
+      },
+      { threshold: 0.15, rootMargin: '0px 0px -8% 0px' }
+    );
+    targets.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+
+  // Black dot cursor that follows the pointer on the landing page.
+  useEffect(() => {
+    const dot = cursorDotRef.current;
+    if (!dot) return;
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (!finePointer || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    setCursorDotOn(true);
+    const pos = { x: -100, y: -100, tx: -100, ty: -100, scale: 1, tScale: 1, visible: false };
+    let raf = 0;
+    const onMove = (e: MouseEvent) => {
+      pos.tx = e.clientX;
+      pos.ty = e.clientY;
+      if (!pos.visible) {
+        pos.x = pos.tx;
+        pos.y = pos.ty;
+        pos.visible = true;
+        dot.style.opacity = '1';
+      }
+      const target = e.target as Element | null;
+      pos.tScale = target?.closest('a, button, input, select, textarea, [role="button"]') ? 1.9 : 1;
+    };
+    const onLeave = () => {
+      pos.visible = false;
+      dot.style.opacity = '0';
+    };
+    const tick = () => {
+      pos.x += (pos.tx - pos.x) * 0.2;
+      pos.y += (pos.ty - pos.y) * 0.2;
+      pos.scale += (pos.tScale - pos.scale) * 0.15;
+      dot.style.transform = `translate3d(${pos.x.toFixed(2)}px, ${pos.y.toFixed(2)}px, 0) translate(-50%, -50%) scale(${pos.scale.toFixed(3)})`;
+      raf = window.requestAnimationFrame(tick);
+    };
+    window.addEventListener('mousemove', onMove, { passive: true });
+    document.documentElement.addEventListener('mouseleave', onLeave);
+    raf = window.requestAnimationFrame(tick);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      document.documentElement.removeEventListener('mouseleave', onLeave);
+      window.cancelAnimationFrame(raf);
+      setCursorDotOn(false);
+    };
+  }, []);
+
+  useEffect(() => {
+    lastScrollY.current = window.scrollY;
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(() => {
+        const y = window.scrollY;
+        const last = lastScrollY.current;
+        if (y <= 60) {
+          setShowHeader(true);
+          lastScrollY.current = y;
+        } else if (y > last + 6) {
+          setShowHeader(false);
+          lastScrollY.current = y;
+        } else if (y < last - 6) {
+          setShowHeader(true);
+          lastScrollY.current = y;
+        }
+        ticking = false;
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   const brandName = branding.headerText || 'RecoveryCORE';
 
   const choosePlan = (plan: Plan) => {
     if (!plan.selfServe) {
-      showToast('Enterprise plans are set up by our team. Contact support to activate one.', { kind: 'info' });
+      showToast('Premium and Custom plans are set up by our team. Contact support to activate one.', { kind: 'info' });
       return;
     }
     setCheckoutPlan(plan);
   };
 
+  const scrollTo = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
-    <div className="min-h-screen scroll-smooth bg-zinc-50 dark:bg-[#07070c] text-zinc-900 dark:text-zinc-100 overflow-x-hidden">
-      {/* Header */}
-      <header className="sticky top-0 z-40 glass border-b border-indigo-100/60 dark:border-indigo-900/30">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-brand-gradient text-white flex items-center justify-center text-lg shadow-lg shadow-indigo-500/40 overflow-hidden flex-shrink-0">
+    <div ref={rootRef} className={`min-h-screen scroll-smooth bg-[#f7f5f2] pt-[82px] text-[#111111] sm:pt-[94px] ${cursorDotOn ? 'custom-cursor-active' : ''}`}>
+      <div
+        ref={cursorDotRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed left-0 top-0 z-[9999] h-3.5 w-3.5 rounded-full bg-black opacity-0 transition-opacity duration-200"
+        style={{ transform: 'translate3d(-100px, -100px, 0)' }}
+      />
+      {/* Header — hides on scroll down, shows on scroll up */}
+      <header className={`fixed inset-x-0 top-0 z-50 px-4 pt-4 transition-all duration-300 ease-out sm:px-6 sm:pt-5 ${
+        showHeader ? 'translate-y-0 opacity-100' : '-translate-y-[130%] opacity-0 pointer-events-none'
+      }`}>
+        <div className="mx-auto flex h-[66px] max-w-[1240px] items-center justify-between gap-3 rounded-full border-2 border-black bg-white pl-5 pr-2 sm:h-[74px] sm:pl-7 sm:pr-3">
+          <a href="#top" className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-black text-white">
               {branding.customLogoUrl ? (
-                <img src={branding.customLogoUrl} alt="Logo" className="w-full h-full object-cover" onError={(e) => (e.currentTarget.style.display = 'none')} />
+                <img src={branding.customLogoUrl} alt="Logo" className="h-full w-full object-cover" onError={(e) => (e.currentTarget.style.display = 'none')} />
               ) : (
-                <i className={`fa-solid ${branding.logoIcon || 'fa-vault'}`}></i>
+                <i className={`fa-solid ${branding.logoIcon || 'fa-vault'} text-sm`}></i>
               )}
             </div>
             <div className="min-w-0">
-              <div className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white truncate">{brandName}</div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
-                {branding.underText || 'SaaS Recovery Platform'}
+              <div className="truncate text-[18px] font-black uppercase leading-none tracking-[-0.06em] sm:text-[21px]">{brandName}</div>
+              <div className="mt-1 hidden text-[7px] font-semibold uppercase tracking-[0.26em] text-black/55 sm:block">
+                Recovery Operations
               </div>
             </div>
-          </div>
+          </a>
 
-          <nav className="hidden md:flex items-center gap-6 text-xs font-bold text-slate-600 dark:text-slate-300">
-            <a href="#how" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">How it works</a>
-            <a href="#why" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">Why choose us</a>
-            <a href="#pricing" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">Pricing</a>
+          <nav className="hidden items-center gap-7 text-[15px] font-medium text-black/85 lg:flex xl:gap-10">
+            <button type="button" onClick={() => scrollTo('services')} className="transition hover:text-black">Services</button>
+            <button type="button" onClick={() => scrollTo('about')} className="transition hover:text-black">About Us</button>
+            <button type="button" onClick={() => scrollTo('pricing')} className="transition hover:text-black">Pricing</button>
+            <button type="button" onClick={() => scrollTo('cases')} className="transition hover:text-black">Case Studies</button>
           </nav>
 
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
-              className="p-2 rounded-xl bg-white/70 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-slate-300 hover:border-indigo-300 dark:hover:border-indigo-700 transition-all"
-            >
-              {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-indigo-600" />}
+          <div className="flex flex-shrink-0 items-center gap-2">
+            <button type="button" onClick={onSignIn} className="hidden px-3 text-sm font-semibold text-black/80 transition hover:text-black sm:block">
+              Sign in
             </button>
             <button
               type="button"
-              onClick={onSignIn}
-              className="px-3.5 sm:px-4 py-2 rounded-xl bg-brand-gradient text-white text-xs font-bold shadow-lg shadow-indigo-500/30 hover:opacity-90 transition-all flex items-center gap-1.5"
+              onClick={() => scrollTo('pricing')}
+              className="rounded-full bg-black px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#222] sm:px-8 sm:py-3.5"
             >
-              Sign in <ArrowRight className="w-3.5 h-3.5 hidden sm:block" />
+              Let&apos;s Talk
             </button>
           </div>
         </div>
       </header>
 
-      {/* Hero */}
-      <section className="relative overflow-hidden">
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute -top-40 -left-24 w-[28rem] h-[28rem] rounded-full bg-indigo-500/20 blur-3xl animate-float" />
-          <div className="absolute top-10 -right-28 w-[30rem] h-[30rem] rounded-full bg-violet-500/20 blur-3xl animate-float" style={{ animationDelay: '1.5s' }} />
-        </div>
+      <div id="top" />
 
-        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-14 pb-16 sm:pt-20 sm:pb-24 grid lg:grid-cols-2 gap-12 items-center">
-          <div className="space-y-6 animate-page-in">
-            <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold border border-indigo-200/70 dark:border-indigo-800/50">
-              <Sparkles className="w-3.5 h-3.5" />
-              Plans for every recovery agency
-            </span>
-            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.08] text-slate-900 dark:text-white">
-              Run recovery operations.
-              <span className="block text-gradient mt-1">Pay for the plan you need.</span>
-            </h1>
-            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
-              One workspace for cases, agents, collections, live GPS and reports. Pick a plan, see the exact expiry date and let the workspace lock itself when the plan ends.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <a
-                href="#pricing"
-                className="px-5 py-3 rounded-2xl bg-brand-gradient text-white text-sm font-bold shadow-xl shadow-indigo-500/30 hover:opacity-90 transition-all flex items-center justify-center gap-2"
-              >
-                See plans & pricing <ArrowRight className="w-4 h-4" />
-              </a>
-              <button
-                type="button"
-                onClick={onSignIn}
-                className="px-5 py-3 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-sm font-bold text-slate-700 dark:text-slate-200 hover:border-indigo-400 transition-all"
-              >
-                Sign in to your workspace
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-x-5 gap-y-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              <span className="inline-flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-500" /> Clear price and expiry up front</span>
-              <span className="inline-flex items-center gap-1.5"><Lock className="w-3.5 h-3.5 text-amber-500" /> Auto-lock at expiry</span>
-              <span className="inline-flex items-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 text-indigo-500" /> Renew any time</span>
-            </div>
-          </div>
-
-          {/* Plan status card */}
-          <div className="relative animate-card-in">
-            <div className="relative overflow-hidden rounded-3xl p-6 sm:p-7 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 shadow-2xl hover-lift noise">
-              <div className="absolute inset-x-0 top-0 h-1 bg-brand-gradient" />
-              <div className="flex items-center justify-between gap-3 mb-5">
-                <div className="text-[10px] font-black uppercase tracking-widest text-slate-400">Workspace plan</div>
-                <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${expired ? 'bg-rose-500/10 text-rose-600 dark:text-rose-300' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300'}`}>
-                  {expired ? 'Expired' : 'Active'}
-                </span>
+      {/* Hero image band — continuous right-to-left loop */}
+      <section className="relative mt-5 h-[250px] overflow-hidden sm:mt-7 sm:h-[430px] lg:h-[460px]" aria-label="Recovery team photo gallery">
+        <div className="hero-marquee flex h-full w-max items-end">
+          {[0, 1].map((copy) => (
+            <div
+              key={copy}
+              className="flex h-full flex-shrink-0 items-end gap-4 pr-4 sm:gap-6 sm:pr-6"
+              aria-hidden={copy === 1}
+            >
+              <div data-scroll-zoom className="h-full w-[165px] flex-shrink-0 overflow-hidden rounded-t-full sm:w-[310px] lg:w-[330px]">
+                <img src="/images/hero-1.jpg" alt="Recovery team member with phone" className="h-full w-full object-cover object-top" />
               </div>
-
-              <div className="flex items-center gap-4">
-                <div className={`w-12 h-12 rounded-2xl text-white flex items-center justify-center shadow-lg ${expired ? 'bg-rose-500 shadow-rose-500/30' : 'bg-brand-gradient shadow-indigo-500/30'}`}>
-                  {expired ? <Lock className="w-6 h-6" /> : <Crown className="w-6 h-6" />}
-                </div>
-                <div>
-                  <div className="text-xl font-extrabold text-slate-900 dark:text-white">{currentPlan.name}</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">{subscription.price}{currentPlan.period ? ` ${currentPlan.period}` : ''}</div>
-                </div>
+              <div data-scroll-zoom className="aspect-square h-full flex-shrink-0 overflow-hidden rounded-full">
+                <img src="/images/hero-2.jpg" alt="Recovery team member at laptop" className="h-full w-full object-cover" />
               </div>
-
-              <div className="mt-5 p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/40">
-                <div className="flex items-start gap-2.5">
-                  <CalendarClock className="w-4 h-4 text-indigo-500 flex-shrink-0 mt-0.5" />
-                  <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
-                      {expired ? 'Expired on' : 'Expires on'}
-                    </div>
-                    <div className="text-sm font-extrabold text-slate-900 dark:text-white mt-0.5">
-                      {formatExpiry(subscription.expiresAt)}
-                    </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {expired ? 'Users are locked until the plan is renewed.' : 'Renew before this date and time to keep access.'}
-                    </div>
-                  </div>
-                </div>
+              <div data-scroll-zoom className="h-full w-[175px] flex-shrink-0 overflow-hidden rounded-t-full sm:w-[320px] lg:w-[350px]">
+                <img src="/images/hero-3.jpg" alt="Recovery team member with tablet" className="h-full w-full object-cover object-top" />
               </div>
-
-              <div className="mt-3 p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 flex items-start gap-2">
-                <Lock className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
-                <p className="text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed">
-                  On the expiry date and time, all users are locked automatically. No admin action is needed.
-                </p>
+              <div className="h-full w-[55px] flex-shrink-0 bg-[#ff5a36] sm:w-[105px] lg:w-[115px]" />
+              <div data-scroll-zoom className="h-full w-[220px] flex-shrink-0 overflow-hidden rounded-t-full sm:w-[410px] lg:w-[460px]">
+                <img src="/images/team.jpg" alt="Recovery team meeting" className="h-full w-full object-cover" />
               </div>
-            </div>
-
-            <div className="hidden sm:flex absolute -bottom-5 -left-4 items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 shadow-xl">
-              <span className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
-                <Users className="w-4 h-4" />
-              </span>
-              <div>
-                <div className="text-[11px] font-extrabold text-slate-900 dark:text-white">One workspace</div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400">Admins, managers, CS and agents</div>
+              <div className="h-full w-[105px] flex-shrink-0 rounded-r-full bg-[#8bd3c7] sm:w-[210px] lg:w-[230px]" />
+              <div data-scroll-zoom className="aspect-square h-full flex-shrink-0 overflow-hidden rounded-full">
+                <img src="/images/challenge.jpg" alt="Recovery team professional" className="h-full w-full object-cover" />
               </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* How it works */}
-      <section id="how" className="relative max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20">
-        <div className="max-w-2xl mx-auto text-center mb-10">
-          <div className="text-[11px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400 mb-2">How it works</div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">From plan choice to automatic lock, in four clear steps.</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-3">No hidden steps. You see the price, the expiry date and the lock rule before you activate.</p>
-        </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {STEPS.map((step, index) => (
-            <div key={step.title} className="p-5 rounded-3xl bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 shadow-sm hover-lift">
-              <div className="flex items-center justify-between mb-4">
-                <div className="w-9 h-9 rounded-xl bg-brand-gradient text-white text-sm font-black flex items-center justify-center shadow-lg shadow-indigo-500/25">
-                  {index + 1}
-                </div>
-                {index === 0 && <CreditCard className="w-4 h-4 text-slate-300 dark:text-zinc-700" />}
-                {index === 1 && <Zap className="w-4 h-4 text-slate-300 dark:text-zinc-700" />}
-                {index === 2 && <Users className="w-4 h-4 text-slate-300 dark:text-zinc-700" />}
-                {index === 3 && <Lock className="w-4 h-4 text-slate-300 dark:text-zinc-700" />}
-              </div>
-              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">{step.title}</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mt-1.5">{step.text}</p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* Why choose */}
-      <section id="why" className="relative bg-white/60 dark:bg-zinc-950/40 border-y border-slate-200/70 dark:border-zinc-800/60">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20">
-          <div className="max-w-2xl mb-10">
-            <div className="text-[11px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400 mb-2">Why choose {brandName}</div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Everything a recovery agency needs, without extra admin work.</h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-3">Built for daily recovery operations, from file allocation to collection reports and plan expiry.</p>
-          </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {REASONS.map((reason) => {
-              const Icon = reason.icon;
-              return (
-                <div key={reason.title} className="p-5 rounded-3xl bg-zinc-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 hover-lift">
-                  <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-4">
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">{reason.title}</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mt-1.5">{reason.text}</p>
+      {/* Hero text */}
+      <section className="mx-auto max-w-[1240px] px-5 pb-20 pt-10 sm:px-8 sm:pb-28 sm:pt-16">
+        <Tag>Recovery • Collection • Consultancy • Contact Point Verification</Tag>
+        <h1 className="mt-4 max-w-[1020px] text-[42px] font-medium leading-[0.98] tracking-[-0.055em] sm:text-[64px] lg:text-[84px]">
+          Trusted Recovery &amp; Collection Partner for Banks and Corporates Across Bangladesh
+        </h1>
+        <p className="mt-7 max-w-[640px] text-[15px] leading-7 text-black/75 sm:text-[17px]">
+          Specialist recovery, collection, consultancy and field-support services — built on 12+ years of direct
+          banking sector experience and powered by one secure workspace.
+        </p>
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => scrollTo('pricing')}
+            className="inline-flex items-center gap-2 rounded-full bg-black px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-[#222]"
+          >
+            Request a Consultation
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollTo('about')}
+            className="rounded-full border border-black px-7 py-3.5 text-sm font-semibold text-black transition hover:bg-black hover:text-white"
+          >
+            Learn More
+          </button>
+        </div>
+      </section>
+
+      {/* Clients strip */}
+      <section className="bg-black py-16 text-white sm:py-20">
+        <div className="mx-auto max-w-[1200px] px-5 text-center sm:px-8">
+          <Tag light>Our Client&apos;s</Tag>
+          <h2 className="mx-auto mt-4 max-w-[720px] text-3xl font-medium leading-[1.05] tracking-[-0.045em] sm:text-5xl">
+            Trusted by leading financial institutions
+          </h2>
+          <div className="relative mt-14 overflow-hidden">
+            <div className="client-marquee flex w-max items-center">
+              {[0, 1, 2].map((copy) => (
+                <div key={copy} className="flex flex-shrink-0 items-center" aria-hidden={copy > 0}>
+                  {CLIENT_NAMES.map((name) => (
+                    <div key={name} className="flex flex-shrink-0 items-center">
+                      <div className="flex items-center gap-2 px-8 text-lg font-bold tracking-tight text-white/45 sm:px-12 sm:text-2xl">
+                        <span className="inline-block h-5 w-5 rounded-full border-[5px] border-white/40" />
+                        <span>{name}</span>
+                      </div>
+                      <span className="h-8 w-px bg-white/30" />
+                    </div>
+                  ))}
                 </div>
-              );
-            })}
+              ))}
+            </div>
           </div>
+        </div>
+      </section>
+
+      {/* Facing challenges */}
+      <section id="about" className="mx-auto max-w-[1200px] px-5 py-20 sm:px-8 sm:py-28">
+        <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-20">
+          <div>
+            <Tag>Facing Challenges</Tag>
+            <h2 className="mt-4 max-w-[560px] text-[38px] font-medium leading-[1.02] tracking-[-0.05em] sm:text-[56px] lg:text-[64px]">
+              Overcoming These Key Barriers Starts Here Today
+            </h2>
+            <p className="mt-7 max-w-[540px] text-[15px] leading-7 text-black/75">
+              Identify the barriers that stop your recovery team from reaching its full potential. Fixing them
+              changes how your files, agents and collections move every day.
+            </p>
+            <ul className="mt-8 space-y-4">
+              {[
+                ['Scattered Files', 'Wasting valuable time searching for case details and follow-ups.'],
+                ['No Field Visibility', 'Agents work in the field while managers lose track of visits.'],
+                ['Weak Plan Control', 'Wrong access levels and delayed renewals stop the whole team.'],
+              ].map(([title, text]) => (
+                <li key={title} className="flex items-start gap-3.5 text-[15px]">
+                  <span className="mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-black text-white">
+                    <Check className="h-4 w-4" strokeWidth={3} />
+                  </span>
+                  <span className="leading-6">
+                    <b className="font-semibold">{title}</b> — {text}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="relative mx-auto w-full max-w-[520px] px-3 pt-8">
+            <div data-scroll-zoom className="aspect-[4/5] overflow-hidden rounded-[26px]">
+              <img
+                src="/images/challenge.jpg"
+                alt="Professional working at a laptop"
+                className="h-full w-full object-cover"
+              />
+            </div>
+            <div className="absolute right-0 top-6 rotate-[16deg] rounded-full bg-[#ff5a36] px-7 py-4 text-sm font-semibold uppercase tracking-wide text-white shadow-lg sm:right-[-18px]">
+              Missed Follow-ups
+            </div>
+            <div className="absolute right-2 top-[110px] rotate-[13deg] rounded-full bg-[#8bd3c7] px-7 py-4 text-sm font-semibold uppercase tracking-wide text-[#111] shadow-lg sm:right-[-28px]">
+              No Live Tracking
+            </div>
+            <div className="absolute right-6 top-[196px] rotate-[12deg] rounded-full bg-[#4059ff] px-7 py-4 text-sm font-semibold uppercase tracking-wide text-white shadow-lg sm:right-[-12px]">
+              Limited Control
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Services */}
+      <section id="services" className="mx-auto max-w-[1200px] px-5 pb-20 sm:px-8 sm:pb-28">
+        <div className="text-center">
+          <Tag>Our Service</Tag>
+          <h2 className="mx-auto mt-4 max-w-[760px] text-[38px] font-medium leading-[1.02] tracking-[-0.05em] sm:text-[56px] lg:text-[64px]">
+            Our Expert Services to Drive Growth
+          </h2>
+        </div>
+
+        <div className="mt-12 grid gap-6 md:grid-cols-3">
+          {SERVICES.map((service) => (
+            <article key={service.title} data-scroll-zoom className="group relative aspect-[4/5] overflow-hidden rounded-[22px] bg-black">
+              <img
+                src={service.img}
+                alt={service.title}
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/10 to-black/85" />
+              <div className="relative flex h-full flex-col justify-between p-6 sm:p-7">
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="max-w-[220px] text-xl font-semibold leading-tight text-white sm:text-[22px]">{service.title}</h3>
+                  <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-sm transition group-hover:bg-white group-hover:text-black">
+                    <Plus className="h-5 w-5" />
+                  </span>
+                </div>
+                <p className="max-w-[250px] text-sm leading-6 text-white/90 sm:text-[15px]">{service.text}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* Two image statements — pinned scroll story */}
+      <section ref={statementsRef} className="relative h-[230vh]">
+        <div data-scroll-zoom className="sticky top-0 h-screen overflow-hidden">
+          <img src="/images/team.jpg" alt="" className="h-full w-full object-cover" />
+          <div className="absolute inset-0 bg-black/35" />
+
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5 sm:px-8">
+            <div
+              ref={statementOneRef}
+              className="max-w-[860px] text-center text-[28px] font-medium leading-[1.12] tracking-[-0.04em] text-white opacity-0 sm:text-[46px] lg:text-[58px]"
+            >
+              <h3>Expert advice to streamline operations and accelerate growth.</h3>
+            </div>
+          </div>
+
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5 sm:px-8">
+            <div
+              ref={statementTwoRef}
+              className="max-w-[920px] text-center text-[28px] font-medium leading-[1.12] tracking-[-0.04em] text-white opacity-0 sm:text-[46px] lg:text-[58px]"
+            >
+              <h3>Tailored to your brand&apos;s needs &amp; designed to enhance your business</h3>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Approach — slides up over the pinned story */}
+      <section className="relative z-10 -mt-10 rounded-t-[36px] bg-[#f7f5f2] pb-20 pt-16 sm:pb-28 sm:pt-24">
+        <div className="mx-auto grid max-w-[1200px] gap-12 px-5 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 sm:px-8">
+          <div>
+            <Tag>Our Approach</Tag>
+            <h2 className="mt-4 max-w-[480px] text-[38px] font-medium leading-[1.02] tracking-[-0.05em] sm:text-[56px] lg:text-[64px]">
+              A Streamlined Process for Lasting Results
+            </h2>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => scrollTo('pricing')}
+                className="rounded-full bg-black px-8 py-3.5 text-sm font-semibold text-white transition hover:bg-[#222]"
+              >
+                Let&apos;s Talk
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollTo('services')}
+                className="rounded-full border border-black px-8 py-3.5 text-sm font-semibold text-black transition hover:bg-black hover:text-white"
+              >
+                Learn More
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-5">
+            {APPROACH.map((step) => (
+              <div key={step.n} data-reveal className="reveal-up flex gap-5 rounded-[20px] bg-[#9c9c9c] p-6 sm:p-8">
+                <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-black text-sm font-bold text-white">
+                  {step.n}
+                </span>
+                <div>
+                  <h3 className="text-xl font-medium tracking-tight text-[#111] sm:text-[23px]">{step.title}</h3>
+                  <p className="mt-2 max-w-[480px] text-sm leading-6 text-black/75 sm:text-[15px]">{step.text}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Who we are */}
+      <section className="mx-auto max-w-[1200px] px-5 pb-20 pt-4 text-center sm:px-8 sm:pb-28">
+        <div className="mx-auto max-w-[1200px] px-5 text-center sm:px-8">
+          <Tag>Who We Are</Tag>
+          <h2 className="mx-auto mt-4 max-w-[760px] text-[38px] font-medium leading-[1.02] tracking-[-0.05em] sm:text-[56px] lg:text-[64px]">
+            Transforming Businesses with Expertise
+          </h2>
+          <div className="mt-12 grid gap-5 md:grid-cols-3">
+            {[
+              ['12+ Years', 'Banking Sector Experience'],
+              ['3 Roles', 'Owner, Manager & Agent'],
+              ['24/7', 'Live Team Visibility'],
+            ].map(([big, small]) => (
+              <div key={big} className="rounded-[20px] bg-black px-6 py-10 text-white">
+                <div className="text-[46px] font-medium leading-none tracking-[-0.05em] sm:text-[58px]">{big}</div>
+                <div className="mt-4 text-sm font-semibold sm:text-base">{small}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Industries */}
+      <section className="bg-[#969696] py-20 sm:py-28">
+        <div className="mx-auto max-w-[1200px] px-5 text-center sm:px-8">
+          <Tag>Industries We Serve</Tag>
+          <h2 className="mx-auto mt-4 max-w-[880px] text-[38px] font-medium leading-[1.02] tracking-[-0.05em] sm:text-[56px] lg:text-[64px]">
+            Industry-Specific Expertise to Drive Your Success
+          </h2>
+          <div className="mx-auto mt-12 flex max-w-[1050px] flex-wrap items-center justify-center gap-3 sm:gap-4">
+            {INDUSTRIES.map((item) => (
+              <span
+                key={item.label}
+                className={`rounded-full px-6 py-3.5 text-sm font-semibold sm:px-8 sm:py-4 sm:text-base ${item.cls}`}
+              >
+                {item.label}
+              </span>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Testimonials */}
+      <section className="mx-auto max-w-[1200px] px-5 py-20 sm:px-8 sm:py-28">
+        <div className="text-center">
+          <Tag>Our Client&apos;s</Tag>
+          <h2 className="mx-auto mt-4 max-w-[720px] text-[38px] font-medium leading-[1.02] tracking-[-0.05em] sm:text-[56px] lg:text-[64px]">
+            Relied on by Companies Globally
+          </h2>
+        </div>
+
+        <div className="mt-12 grid gap-6 lg:grid-cols-2">
+          {TESTIMONIALS.map((item) => (
+            <article key={item.quote} className="flex flex-col gap-6 rounded-[24px] bg-black p-5 text-white sm:flex-row sm:p-6">
+              <div data-scroll-zoom className="h-[220px] w-full flex-shrink-0 overflow-hidden rounded-[18px] sm:h-auto sm:w-[220px]">
+                <img src={item.img} alt="" className="h-full w-full object-cover" />
+              </div>
+              <div className="flex flex-1 flex-col justify-center py-2 sm:py-4">
+                <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#ff5a36]">
+                  <Quote className="h-6 w-6 fill-current" />
+                </div>
+                <p className="text-[15px] font-medium leading-7">“{item.quote}”</p>
+                <p className="mt-6 text-sm text-white/75">— {item.by}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* Case studies */}
+      <section id="cases" className="mx-auto max-w-[1200px] px-5 pb-20 sm:px-8 sm:pb-28">
+        <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
+          <div>
+            <Tag>Case Study</Tag>
+            <h2 className="mt-4 max-w-[660px] text-[38px] font-medium leading-[1.02] tracking-[-0.05em] sm:text-[56px] lg:text-[64px]">
+              Client Success Through Our Solutions
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => scrollTo('services')}
+            className="w-fit rounded-full border border-black px-8 py-3.5 text-sm font-semibold text-black transition hover:bg-black hover:text-white"
+          >
+            Explore All
+          </button>
+        </div>
+
+        <div className="mt-12 grid gap-8 md:grid-cols-2">
+          {[
+            {
+              img: '/images/team.jpg',
+              tag: 'Recovery Ops',
+              title: 'One Workspace for Files, Agents and Collections',
+            },
+            {
+              img: '/images/handshake.jpg',
+              tag: 'Plan Control',
+              title: 'Automatic Expiry Lock for Every Company',
+            },
+          ].map((item) => (
+            <article key={item.title}>
+              <div data-scroll-zoom className="aspect-[4/3] overflow-hidden rounded-[22px]">
+                <img src={item.img} alt={item.title} className="h-full w-full object-cover" />
+              </div>
+              <div className="mt-5">
+                <Tag>{item.tag}</Tag>
+                <h3 className="mt-3 max-w-[500px] text-[24px] font-medium leading-[1.15] tracking-[-0.035em] sm:text-[30px]">
+                  {item.title}
+                </h3>
+              </div>
+            </article>
+          ))}
         </div>
       </section>
 
       {/* Pricing */}
-      <section id="pricing" className="relative max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20">
-        <div className="max-w-2xl mx-auto text-center mb-10">
-          <div className="text-[11px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400 mb-2">Pricing</div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Choose the plan that matches your agency.</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-3">Each self-serve plan starts when you activate it and auto-locks all users on its expiry date and time.</p>
+      <section id="pricing" className="mx-auto max-w-[1200px] px-5 pb-20 sm:px-8 sm:pb-28">
+        <div className="text-center">
+          <Tag>Pricing</Tag>
+          <h2 className="mx-auto mt-4 max-w-[860px] text-[38px] font-medium leading-[1.02] tracking-[-0.05em] sm:text-[56px] lg:text-[64px]">
+            Choose the Plan That Matches Your Agency
+          </h2>
+          <p className="mx-auto mt-5 max-w-[650px] text-[15px] leading-7 text-black/70">
+            Each self-serve plan starts when you activate it and auto-locks all users on its expiry date and time.
+          </p>
         </div>
-        <div className="grid md:grid-cols-3 gap-5 items-stretch">
-          {PLANS.map((plan) => (
-            <div
-              key={plan.id}
-              className={`p-6 rounded-3xl border shadow-sm transition-all hover-lift flex flex-col ${plan.highlight ? 'border-indigo-400 dark:border-indigo-600 bg-gradient-to-br from-indigo-50/70 to-violet-50/50 dark:from-indigo-950/40 dark:to-violet-950/30 ring-2 ring-indigo-400/30' : 'bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800'}`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <div className="text-sm font-extrabold text-slate-900 dark:text-white">{plan.name}</div>
-                {plan.highlight && (
-                  <span className="px-2 py-0.5 rounded-full bg-brand-gradient text-white text-[10px] font-bold">Most popular</span>
-                )}
-              </div>
-              <div className="flex items-baseline gap-1 mb-1">
-                <span className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">{plan.price}</span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">{plan.period}</span>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">{plan.description}</p>
-              <div className="flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400 mb-4">
-                <CalendarClock className="w-3 h-3" />
-                <span>{plan.expiryLabel}</span>
-              </div>
-              <ul className="space-y-2 mb-6 flex-1">
-                {plan.features.map((feature) => (
-                  <li key={feature} className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
-                    <Check className="w-3.5 h-3.5 text-emerald-500 flex-shrink-0" />
-                    <span>{feature}</span>
-                  </li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                onClick={() => choosePlan(plan)}
-                className={`w-full py-2.5 rounded-xl text-xs font-bold transition-all ${plan.highlight ? 'bg-brand-gradient text-white shadow-lg shadow-indigo-500/30 hover:opacity-90' : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90'}`}
+
+        <div className="mt-12 grid items-stretch gap-5 md:grid-cols-2 xl:grid-cols-4">
+          {[...PLANS, CUSTOM_PLAN_CARD].map((plan) => {
+            const isDark = !!plan.highlight;
+            return (
+              <div
+                key={plan.id}
+                className={`relative flex flex-col overflow-hidden rounded-[24px] border p-7 ${
+                  isDark
+                    ? 'border-black bg-black text-white'
+                    : 'border-black/10 bg-white text-[#111]'
+                }`}
               >
-                {plan.ctaLabel}
-              </button>
-            </div>
-          ))}
+                {plan.highlight && (
+                  <div className="absolute right-5 top-5 rounded-full bg-[#ff5a36] px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
+                    Most popular
+                  </div>
+                )}
+                <div className="text-lg font-semibold">{plan.name}</div>
+                <div className="mt-4 flex flex-wrap items-baseline gap-2">
+                  <span className="text-[34px] font-medium leading-none tracking-[-0.04em]">{plan.price}</span>
+                  {plan.period && (
+                    <span className={`text-sm ${isDark ? 'text-white/65' : 'text-black/55'}`}>{plan.period}</span>
+                  )}
+                </div>
+                <p className={`mt-4 min-h-[48px] text-sm leading-6 ${isDark ? 'text-white/70' : 'text-black/65'}`}>
+                  {plan.description}
+                </p>
+                <div className={`mt-5 border-y py-4 text-xs font-medium ${isDark ? 'border-white/15 text-white/75' : 'border-black/10 text-black/65'}`}>
+                  {plan.expiryLabel}
+                </div>
+                <ul className="flex-1 space-y-3 py-6">
+                  {plan.features.map((feature) => (
+                    <li key={feature} className="flex items-start gap-2.5 text-sm">
+                      <Check className={`mt-0.5 h-4 w-4 flex-shrink-0 ${isDark ? 'text-[#8bd3c7]' : 'text-[#4059ff]'}`} strokeWidth={2.5} />
+                      <span className={isDark ? 'text-white/85' : 'text-black/80'}>{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => choosePlan(plan)}
+                  className={`flex w-full items-center justify-center gap-2 rounded-full px-5 py-3.5 text-sm font-semibold transition ${
+                    isDark
+                      ? 'bg-[#ff5a36] text-white hover:bg-[#ff6d4d]'
+                      : 'bg-black text-white hover:bg-[#222]'
+                  }`}
+                >
+                  {plan.ctaLabel}
+                  <ArrowUpRight className="h-4 w-4" />
+                </button>
+              </div>
+            );
+          })}
         </div>
-        <p className="text-center text-[11px] text-slate-500 dark:text-slate-400 mt-6 max-w-2xl mx-auto">
-          Online card payment is not connected yet. After payment is verified, our team gives you a one-time activation code. Supabase rules check the code and enforce the expiry date and time using server time.
+
+        <p className="mx-auto mt-8 max-w-[760px] text-center text-sm leading-6 text-black/60">
+          Paid self-serve plans can be paid online with SSLCommerz. After payment, you receive a one-time activation
+          code. Supabase rules check the code and enforce the expiry date and time using server time.
         </p>
       </section>
 
       {/* Final CTA */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-16">
-        <div className="relative overflow-hidden rounded-3xl bg-brand-gradient noise p-8 sm:p-12 text-center text-white shadow-2xl shadow-indigo-500/25">
-          <div className="absolute -top-16 -right-16 w-56 h-56 rounded-full bg-white/10 blur-2xl animate-float" />
-          <div className="relative">
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Ready to run your agency on one clear plan?</h2>
-            <p className="text-sm text-white/80 mt-3 max-w-xl mx-auto">
-              Start with a 14-day trial or choose Pro. Your plan, expiry date and lock rule are clear from day one.
-            </p>
-            <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
-              <a
-                href="#pricing"
-                className="px-5 py-3 rounded-2xl bg-white text-indigo-700 text-sm font-bold hover:bg-indigo-50 transition-all inline-flex items-center justify-center gap-2"
-              >
-                See plans <ArrowRight className="w-4 h-4" />
-              </a>
-              <button
-                type="button"
-                onClick={onSignIn}
-                className="px-5 py-3 rounded-2xl bg-white/15 border border-white/25 text-white text-sm font-bold hover:bg-white/25 transition-all"
-              >
-                Sign in
-              </button>
-            </div>
+      <section className="overflow-hidden bg-black py-20 text-white sm:py-24">
+        <div className="mx-auto max-w-[1200px] px-5 text-center sm:px-8">
+          <Tag light>Ready to Elevate?</Tag>
+          <h2 className="mx-auto mt-4 max-w-[820px] text-[38px] font-medium leading-[1.02] tracking-[-0.05em] sm:text-[56px] lg:text-[68px]">
+            Proceed Toward Your Next Achievement
+          </h2>
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => scrollTo('pricing')}
+              className="rounded-full bg-[#2a2a2a] px-8 py-3.5 text-sm font-semibold text-white transition hover:bg-[#3a3a3a]"
+            >
+              Let&apos;s Talk
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollTo('services')}
+              className="rounded-full bg-white px-8 py-3.5 text-sm font-semibold text-black transition hover:bg-zinc-200"
+            >
+              Learn More
+            </button>
           </div>
+        </div>
+
+        <div className="relative mt-14 flex h-[240px] items-end justify-center overflow-hidden sm:h-[330px]">
+          <div className="absolute bottom-0 left-[-100px] h-[300px] w-[300px] rounded-full bg-[#8bd3c7] sm:left-[-60px] sm:h-[360px] sm:w-[360px]" />
+          <div className="absolute bottom-0 left-[-100px] h-[300px] w-[300px] rounded-bl-full bg-[#2a2a2a] sm:left-[-60px] sm:h-[360px] sm:w-[360px]" />
+          <div data-scroll-zoom className="relative z-10 h-[250px] w-[86vw] max-w-[600px] overflow-hidden rounded-full border-[10px] border-black sm:h-[310px]">
+            <img src="/images/handshake.jpg" alt="Business partnership handshake" className="h-full w-full object-cover" />
+          </div>
+          <div className="absolute right-[-30px] top-0 h-[200px] w-[300px] rounded-b-full bg-[#4059ff] sm:right-[8%] sm:h-[240px] sm:w-[360px]" />
+          <div className="absolute bottom-0 right-[8%] h-[120px] w-[300px] rounded-t-full bg-[#ffd57e] sm:h-[150px] sm:w-[360px]" />
+          <div className="absolute bottom-0 right-[-40px] h-[160px] w-[100px] bg-[#2a2a2a] sm:h-[200px] sm:w-[140px]" />
         </div>
       </section>
 
-      <footer className="border-t border-slate-200 dark:border-zinc-800">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500 dark:text-slate-400">
-          <span>© {new Date().getFullYear()} {brandName}. All rights reserved.</span>
-          <button type="button" onClick={onSignIn} className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
-            Sign in to workspace
-          </button>
+      {/* Footer */}
+      <footer id="contact" className="overflow-hidden bg-[#f7f5f2] pt-16 sm:pt-20">
+        <div className="mx-auto grid max-w-[1200px] gap-10 px-5 sm:px-8 md:grid-cols-2 lg:grid-cols-[1.5fr_0.7fr_0.7fr_1fr]">
+          <div>
+            <div className="text-sm font-semibold">Email Us</div>
+            <a
+              href="mailto:zisanurrahmanbd@gmail.com"
+              className="mt-2 inline-block break-all text-2xl font-medium tracking-[-0.03em] underline decoration-2 underline-offset-4 sm:text-3xl"
+            >
+              zisanurrahmanbd@gmail.com
+            </a>
+            <p className="mt-5 text-sm text-black/60">© {new Date().getFullYear()} {brandName}. All rights reserved.</p>
+            <p className="mt-3 text-sm text-black/70">Privacy Policy</p>
+          </div>
+
+          <div>
+            <div className="text-sm font-semibold">Page</div>
+            <ul className="mt-4 space-y-3 text-sm text-black/75">
+              <li><a href="#top" className="hover:text-black">Home</a></li>
+              <li><button type="button" onClick={() => scrollTo('services')} className="hover:text-black">Services</button></li>
+              <li><button type="button" onClick={() => scrollTo('about')} className="hover:text-black">About Us</button></li>
+              <li><button type="button" onClick={() => scrollTo('pricing')} className="hover:text-black">Pricing</button></li>
+              <li><button type="button" onClick={() => scrollTo('contact')} className="hover:text-black">Contact</button></li>
+              <li><button type="button" onClick={onSignIn} className="hover:text-black">Sign in</button></li>
+            </ul>
+          </div>
+
+          <div>
+            <div className="text-sm font-semibold">Social</div>
+            <ul className="mt-4 space-y-3 text-sm text-black/75">
+              <li>Facebook</li>
+              <li>LinkedIn</li>
+              <li>WhatsApp</li>
+            </ul>
+          </div>
+
+          <div>
+            <div className="text-sm font-semibold">Contact</div>
+            <p className="mt-4 text-sm leading-7 text-black/75">
+              Dhaka, Bangladesh<br />
+              01608800026<br />
+              zisanurrahmanbd@gmail.com
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-14 overflow-hidden px-2 sm:mt-16">
+          <div className="select-none whitespace-nowrap text-center text-[12.2vw] font-black uppercase leading-[0.78] tracking-[-0.075em] text-black">
+            {brandName}
+          </div>
         </div>
       </footer>
 
@@ -398,6 +1027,8 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
         onClose={() => setCheckoutPlan(null)}
         onSignIn={onSignIn}
       />
+
+      <PaymentResultModal onSignIn={onSignIn} />
     </div>
   );
 };

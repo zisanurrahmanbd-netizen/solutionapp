@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useRef, useState, useMemo } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isCompanyOwner, getCompanyRole } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { User, UserRole } from '../types';
 import { 
@@ -16,7 +16,7 @@ export const TrackingMap: React.FC = () => {
   const mapInstanceRef = useRef<L.Map | null>(null);
   const markersRef = useRef<Record<number, L.Marker>>({});
   
-  const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
+  const [roleFilter, setRoleFilter] = useState<'all' | UserRole | 'owner'>('all');
   const [onlineOnly, setOnlineOnly] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -25,8 +25,8 @@ export const TrackingMap: React.FC = () => {
   const [showTrails, setShowTrails] = useState<boolean>(true);
   const polylinesRef = useRef<L.Polyline[]>([]);
 
-  const isAdmin = currentUser?.role === 'admin';
-  const isManager = currentUser?.role === 'manager';
+  const isAdmin = isCompanyOwner(currentUser);
+  const isManager = getCompanyRole(currentUser) === 'manager';
 
   // Strict Scoped Telemetry Filtering based on User Hierarchy
   const filteredUsers = useMemo(() => {
@@ -35,7 +35,7 @@ export const TrackingMap: React.FC = () => {
       // Managers CANNOT see Admin location, other managers, or their own pin.
       // Managers CAN ONLY see Field Agents that are assigned to them.
       if (isManager) {
-        if (u.role !== 'agent') return false; // Block all admins & managers
+        if (getCompanyRole(u) !== 'agent') return false; // Block owners & other managers
         // Must be an agent reporting to this manager
         const isAssigned = (u.manager_id && u.manager_id === currentUser.id) ||
                            (u.manager_name && currentUser.name && u.manager_name.toLowerCase().includes(currentUser.name.toLowerCase())) ||
@@ -50,7 +50,7 @@ export const TrackingMap: React.FC = () => {
       }
 
       // ── FILTERS (Admin view) ───────────────────────────────────────────────
-      const matchesRole = roleFilter === 'all' || u.role === roleFilter;
+      const matchesRole = roleFilter === 'all' || getCompanyRole(u) === roleFilter;
       const matchesOnline = !onlineOnly || u.is_online !== false;
       const matchesSearch = !searchQuery || 
         u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -139,10 +139,10 @@ export const TrackingMap: React.FC = () => {
       let roleColor = '#10b981';
       let roleTitle = 'Field Agent';
 
-      if (u.role === 'admin') {
+      if (getCompanyRole(u) === 'owner') {
         roleColor = '#9333ea';
-        roleTitle = 'Administrator';
-      } else if (u.role === 'manager') {
+        roleTitle = 'Company Owner';
+      } else if (getCompanyRole(u) === 'manager') {
         roleColor = '#2563eb';
         roleTitle = 'Team Manager';
       }
@@ -257,7 +257,7 @@ export const TrackingMap: React.FC = () => {
       if (points.length < 2) return;
 
       const isAgent = u.role === 'agent';
-      const lineColor = u.role === 'admin' ? '#9333ea' : u.role === 'manager' ? '#2563eb' : '#10b981';
+      const lineColor = getCompanyRole(u) === 'owner' ? '#9333ea' : getCompanyRole(u) === 'manager' ? '#2563eb' : '#10b981';
 
       const trail = L.polyline(points, {
         color: lineColor,
@@ -395,7 +395,7 @@ export const TrackingMap: React.FC = () => {
                   }`}
                 >
                   <Briefcase className="w-3 h-3" />
-                  <span>Managers ({users.filter(u => u.role === 'manager').length})</span>
+                  <span>Managers ({users.filter(u => getCompanyRole(u) === 'manager').length})</span>
                 </button>
                 <button
                   type="button"
@@ -407,19 +407,19 @@ export const TrackingMap: React.FC = () => {
                   }`}
                 >
                   <UserCheck className="w-3 h-3" />
-                  <span>Agents ({users.filter(u => u.role === 'agent').length})</span>
+                  <span>Agents ({users.filter(u => getCompanyRole(u) === 'agent').length})</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setRoleFilter('admin')}
+                  onClick={() => setRoleFilter('owner')}
                   className={`py-1.5 px-2 rounded-xl text-[11px] font-bold transition-all flex items-center justify-center gap-1 ${
-                    roleFilter === 'admin'
+                    roleFilter === 'owner'
                       ? 'bg-purple-600 text-white shadow-sm shadow-purple-600/30'
                       : 'text-purple-600 dark:text-purple-400 hover:bg-purple-500/10'
                   }`}
                 >
                   <Crown className="w-3 h-3" />
-                  <span>Admins ({users.filter(u => u.role === 'admin').length})</span>
+                  <span>Company Owners ({users.filter(u => getCompanyRole(u) === 'owner').length})</span>
                 </button>
               </div>
             )}
@@ -439,10 +439,10 @@ export const TrackingMap: React.FC = () => {
 
                 let roleBadgeColor = 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20';
                 let roleIcon = <UserCheck className="w-3 h-3" />;
-                if (u.role === 'admin') {
+                if (getCompanyRole(u) === 'owner') {
                   roleBadgeColor = 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20';
                   roleIcon = <Crown className="w-3 h-3" />;
-                } else if (u.role === 'manager') {
+                } else if (getCompanyRole(u) === 'manager') {
                   roleBadgeColor = 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20';
                   roleIcon = <Briefcase className="w-3 h-3" />;
                 }
@@ -472,7 +472,7 @@ export const TrackingMap: React.FC = () => {
                     <div className="flex items-center justify-between text-[11px] text-slate-500">
                       <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border text-[10px] font-bold uppercase ${roleBadgeColor}`}>
                         {roleIcon}
-                        <span>{u.role}</span>
+                        <span>{getCompanyRole(u) === 'owner' ? 'Company Owner' : getCompanyRole(u)}</span>
                       </span>
                       <span className="font-mono text-[10px] text-slate-400">{u.employee_id || 'STAFF'}</span>
                     </div>

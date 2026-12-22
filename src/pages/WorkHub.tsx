@@ -5,7 +5,7 @@ import {
   CheckCircle2, XCircle, Download, RefreshCw, Info, ShieldAlert,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isCompanyOwner } from '../context/AuthContext';
 import { usePermissions } from '../context/PermissionsContext';
 import { hrService, HrRecord, HrRecordType } from '../services/hrService';
 import { exportTableToExcel, exportTableToPdf } from '../services/exportService';
@@ -147,8 +147,8 @@ export const WorkHubPage: React.FC = () => {
   // ── Access control: agents can't open WorkHub unless granted view_workhub ──
   const canViewWorkhub = can('view_workhub');
 
-  const isAdmin = user?.role === 'admin';
-  const isManager = user?.role === 'manager';
+  const isAdmin = isCompanyOwner(user);
+  const isManager = user?.role === 'manager' && !isAdmin;
   const canExport = isAdmin || isManager;
   const canManage = isAdmin || isManager;
 

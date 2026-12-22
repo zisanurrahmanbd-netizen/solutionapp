@@ -22,7 +22,7 @@ BEGIN;
 -- 1. Protected subscription table (one row, id = 1)
 CREATE TABLE IF NOT EXISTS public.workspace_subscription (
   id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
-  plan_id TEXT NOT NULL CHECK (plan_id IN ('starter', 'pro', 'enterprise')),
+  plan_id TEXT NOT NULL CHECK (plan_id IN ('starter', 'pro', 'premium')),
   plan_name TEXT NOT NULL,
   price TEXT NOT NULL,
   billing_cycle TEXT NOT NULL DEFAULT 'Monthly',
@@ -263,16 +263,17 @@ $$;
 REVOKE ALL ON FUNCTION public.issue_plan_activation_code(TEXT, TEXT, TEXT, TEXT, INTEGER) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.issue_plan_activation_code(TEXT, TEXT, TEXT, TEXT, INTEGER) TO service_role;
 
--- 7. Keep the current workspace active until this migration is applied.
---    Change or renew the plan later only with an activation code.
+-- 7. New workspaces start on the free Starter 14-day trial. No paid plan
+--    is given automatically. Change or renew the plan only with an
+--    activation code.
 INSERT INTO public.workspace_subscription (
   id, plan_id, plan_name, price, billing_cycle, started_at, expires_at,
   agency_name, updated_at
 )
 VALUES (
-  1, 'pro', 'Pro', 'BDT 4,999', 'Monthly',
-  '2026-12-20T00:00:00+06:00', '2027-01-20T23:59:59+06:00',
-  'Current workspace', now()
+  1, 'starter', 'Starter', 'BDT 0', '14-day trial',
+  now(), now() + interval '14 days',
+  'New workspace', now()
 )
 ON CONFLICT (id) DO NOTHING;
 

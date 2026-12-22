@@ -226,6 +226,37 @@ The endpoint (`api/ai.py`) uses `https://api.routerplus.com/v1` for GPT/Gemini a
 
 ---
 
+## 🏢 Companies & Plans
+
+Run [`supabase_companies.sql`](supabase_companies.sql) in **Supabase Dashboard → SQL Editor** after `supabase_subscription_lock.sql`. If you already ran an older `supabase_companies.sql`, run [`supabase_companies_owner_lock.sql`](supabase_companies_owner_lock.sql) instead.
+
+Then run [`supabase_company_packages_roles.sql`](supabase_company_packages_roles.sql) for custom company packages and the company roles (Company Owner, Manager, Agent) on users.
+
+Finally run [`supabase_premium_plan.sql`](supabase_premium_plan.sql) to rename Enterprise to Premium and to make the automatic seed row the free Starter 14-day trial instead of Pro.
+
+Then set your private owner write key in the SQL editor (at least 24 characters, run once):
+
+```sql
+SELECT public.set_owner_write_key('PUT-A-LONG-RANDOM-PRIVATE-KEY-HERE');
+```
+
+Browsers can only READ the `companies` table. INSERT, UPDATE and DELETE are revoked. Only the owner can change companies, through `owner_save_company()` and `owner_delete_company()`, which check the owner write key on the server. Enter the same key in the **Owner write key** box on the Companies & Plans page (it stays on that device only).
+
+The pages **Companies & Plans** and **Plans & Billing** are visible only to the software owner account (the seller's email). A company admin (buyer) does not see them, cannot add companies and cannot see billing. The owner page **Companies & Plans** manages companies. UCCL is the default company and owns all existing files. Each company has its own plan, expiry date and function list:
+
+- **Starter** — Dashboard, Bank & MNC Files, File Update Export, Daily File Upload, Bank Contacts, Expiry Tracker, Total Cash Collected, Team Management, Plans & Billing, Companies & Plans. Limits: 5 users, 1,000 files.
+- **Pro** — all 18 functions. Limits: 25 users, unlimited files.
+- **Premium** — all 18 functions, custom contract.
+- **Custom** — set by the owner: price text, max users, max files and functions.
+
+The owner page shows, per company: package bought, files used and file limit, users used and user limit, expiry date, and the functions included. Choose **Custom package** in Edit package to set the price text, max users, max files and the functions.
+
+Each user belongs to one company with a company role: **Company Owner**, **Manager** or **Agent**. Company Owner gets admin permissions inside that company. Company users see only their own company. The owner sees all companies.
+
+Files belong to the active company. The company id is stored in `cases.extra_attributes.company_id`; files with no tag belong to UCCL (id 1). Admins switch the active company in the top bar or with **Open files** on a company card. Each upload replaces only the active company's files. A company locks automatically when its plan expiry date and time pass. Company plan changes are made by the workspace admin; the workspace plan itself still needs a verified payment activation code.
+
+---
+
 ## 🔒 Plan Security & Expiry Lock
 
 Run [`supabase_subscription_lock.sql`](supabase_subscription_lock.sql) once in **Supabase Dashboard → SQL Editor**.
@@ -242,7 +273,46 @@ After you verify a payment, issue a code in the SQL editor:
 SELECT public.issue_plan_activation_code('pro', 'Agency Name', 'billing@agency.com', 'payment-reference-123');
 ```
 
-Give the returned code to the buyer. They enter it on the website to activate or renew the plan. The code issuer is revoked from `anon` and `authenticated`; only `service_role` or the SQL editor can run it. Online card payment is not connected yet.
+Give the returned code to the buyer. They enter it on the website to activate or renew the plan. The code issuer is revoked from `anon` and `authenticated`; only `service_role` or the SQL editor can run it.
+
+### Online checkout with SSLCommerz (paid self-serve plans)
+
+The public site now has a paid checkout for self-serve plans (currently Pro). The buyer pays on SSLCommerz and comes back to the site with a one-time activation code. The server checks the price, the payment, and the code.
+
+1. Create an SSLCommerz account:
+   - Sandbox (testing): https://developer.sslcommerz.com/registration/
+   - Live (real money): https://signup.sslcommerz.com/register
+   SSLCommerz sends you a Store ID and a Store Password. They are different for sandbox and live.
+2. Run [`supabase_payment_gateway.sql`](supabase_payment_gateway.sql) in **Supabase Dashboard → SQL Editor** after `supabase_subscription_lock.sql`.
+3. Set these secrets in Supabase (Dashboard → Edge Functions → Secrets, or the CLI):
+
+   ```bash
+   npx supabase secrets set SSLCOMMERZ_STORE_ID="..." --project-ref qjcuzydfxbdhepcumale
+   npx supabase secrets set SSLCOMMERZ_STORE_PASSWD="..." --project-ref qjcuzydfxbdhepcumale
+   npx supabase secrets set SSLCOMMERZ_SANDBOX=true --project-ref qjcuzydfxbdhepcumale
+   npx supabase secrets set SITE_URL="https://zisanurrahmanbd-netizen.github.io/solutionapp" --project-ref qjcuzydfxbdhepcumale
+   ```
+
+   Use `SSLCOMMERZ_SANDBOX=false` and the live Store ID and Store Password when you go live.
+4. Deploy the three functions (they have `verify_jwt = false` in `supabase/config.toml`):
+
+   ```bash
+   npx supabase functions deploy create-checkout --project-ref qjcuzydfxbdhepcumale
+   npx supabase functions deploy payment-ipn --project-ref qjcuzydfxbdhepcumale
+   npx supabase functions deploy payment-return --project-ref qjcuzydfxbdhepcumale
+   ```
+5. In the SSLCommerz merchant panel, set the IPN (Instant Payment Notification) URL to:
+
+   `https://qjcuzydfxbdhepcumale.supabase.co/functions/v1/payment-ipn`
+6. Test with the sandbox. The buyer returns to the site, the code is shown, and it can be entered in Plans & Billing.
+
+How it works:
+- The browser never sends the price. The Edge Function asks Supabase for the price in `payment_plan_prices`.
+- SSLCommerz posts the IPN to `payment-ipn`. The function validates the payment with the SSLCommerz Order Validation API before issuing a code.
+- The same code is returned on a repeat delivery, so a retry never issues a second code.
+- The buyer can also enter the code later in Plans & Billing. Supabase checks the code before changing the plan.
+
+To change a paid plan price later, update the row in `payment_plan_prices` and the matching plan card in `src/services/subscriptionService.ts`, then rebuild and redeploy the site.
 
 ### Payment webhook (automatic activation code)
 

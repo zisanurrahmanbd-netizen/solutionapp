@@ -1,5 +1,8 @@
 export type UserRole = 'admin' | 'manager' | 'cs' | 'agent';
 
+/** Role inside a company: Company Owner, Manager, or Agent. */
+export type CompanyRole = 'owner' | 'manager' | 'agent';
+
 export interface User {
   id: number;
   name: string;
@@ -7,6 +10,10 @@ export interface User {
   phone?: string;
   employee_id?: string;
   role: UserRole;
+  /** Company that this user belongs to. Empty means the default company UCCL (id 1). */
+  company_id?: number;
+  /** Role inside the company: owner, manager or agent. */
+  company_role?: CompanyRole;
   manager_id?: number | null;
   manager_name?: string;
   status: 'active' | 'inactive';

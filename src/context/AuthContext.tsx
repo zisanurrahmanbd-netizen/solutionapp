@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { User, UserRole } from '../types';
+import { User, UserRole, CompanyRole } from '../types';
 import { supabase } from '../lib/supabase';
 import { recordLoginSession, pingSession, terminateCurrentSession, isCurrentSessionRevoked } from '../services/sessionService';
+import { getOwnerWriteKey } from '../services/companyService';
 import { offlineQueue, LOCATION_PING_ENDPOINT } from '../services/offlineQueue';
 import type { LastFix } from '../services/offlineQueue';
 import {
@@ -21,6 +22,45 @@ import {
 // startBackgroundPinger() can flush it even after the React tree that owns
 // `updateUserLocation` has torn down.
 let lastFix: LastFix | null = null;
+
+/**
+ * True only for the software owner's account (the seller).
+ * Owner sees Companies & Plans and Plans & Billing. Company admins do not.
+ */
+export function isOwner(user: User | null | undefined): boolean {
+  return !!user && (user.email || '').trim().toLowerCase() === REAL_ADMIN.email.toLowerCase();
+}
+
+/** Role inside a company. Old users without one fall back to their main role. */
+export function getCompanyRole(user: User | null | undefined): CompanyRole {
+  if (!user) return 'agent';
+  if (user.company_role === 'owner' || user.company_role === 'manager' || user.company_role === 'agent') {
+    return user.company_role;
+  }
+  if (user.role === 'admin') return 'owner';
+  if (user.role === 'manager') return 'manager';
+  return 'agent';
+}
+
+/** True for a company owner (the single software admin also counts). */
+export function isCompanyOwner(user: User | null | undefined): boolean {
+  return getCompanyRole(user) === 'owner';
+}
+
+/**
+ * Main permission role for a company role.
+ * There is only one admin: the software owner. A company owner gets the
+ * company-owner permissions through company_role, not through the admin role.
+ */
+export function roleForCompanyRole(companyRole: CompanyRole): UserRole {
+  if (companyRole === 'owner') return 'manager';
+  if (companyRole === 'manager') return 'manager';
+  return 'agent';
+}
+
+function parseCompanyRole(raw: any): CompanyRole | undefined {
+  return raw === 'owner' || raw === 'manager' || raw === 'agent' ? raw : undefined;
+}
 
 // Real production admin only
 export const REAL_ADMIN: User = {
@@ -209,6 +249,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         phone: row.phone || '',
         employee_id: row.employee_id || '',
         role: (row.role || (row.email?.toLowerCase() === REAL_ADMIN.email ? 'admin' : 'agent')) as UserRole,
+        company_id: row.company_id ? Number(row.company_id) : undefined,
+        company_role: parseCompanyRole(row.company_role),
         status: row.status || 'active',
         password: row.password || (row.email?.toLowerCase() === REAL_ADMIN.email ? '@01608800026' : '@Pass2026'),
         last_latitude: row.last_latitude ? Number(row.last_latitude) : undefined,
@@ -227,6 +269,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const unchanged = merged.length === prev.length && merged.every((u, i) => {
           const p = prev[i];
           return p && u.id === p.id && u.name === p.name && u.role === p.role &&
+            u.company_role === p.company_role && u.company_id === p.company_id &&
             u.status === p.status && u.last_ping_at === p.last_ping_at &&
             u.last_latitude === p.last_latitude && u.last_longitude === p.last_longitude;
         });
@@ -497,14 +540,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       is_online: true,
     } : null);
 
-    // Sync location to Supabase
+    // Sync location to Supabase through the narrow presence function.
     try {
-      supabase.from('users').update({
-        last_latitude: lat,
-        last_longitude: lng,
-        last_ping_at: nowIso,
-        is_online: true,
-      }).eq('id', user.id).then();
+      supabase.rpc('app_update_user_presence', {
+        p_user_id: user.id,
+        p_latitude: lat,
+        p_longitude: lng,
+        p_is_online: true,
+      }).then(() => {}, () => {});
     } catch (_) {}
   }, [user]);
 
@@ -550,6 +593,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     phone: data.phone || '',
     employee_id: data.employee_id || '',
     role: (data.role || (data.email?.toLowerCase() === REAL_ADMIN.email ? 'admin' : 'agent')) as UserRole,
+    company_id: data.company_id ? Number(data.company_id) : undefined,
+    company_role: parseCompanyRole(data.company_role),
     status: data.status || 'active',
     password: data.password || '@Pass2026',
     last_latitude: data.last_latitude ? Number(data.last_latitude) : undefined,
@@ -761,7 +806,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return next;
       });
       try {
-        supabase.from('users').update({ is_online: false }).eq('id', user.id).then();
+        supabase.rpc('app_update_user_presence', {
+          p_user_id: user.id,
+          p_is_online: false,
+        }).then(() => {}, () => {});
       } catch (_) {}
     }
     setUser(null);
@@ -780,10 +828,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const SUPABASE_URL = 'https://qjcuzydfxbdhepcumale.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_IBUA2iCD_p1b3rmTuC7zGg_Lk-ViIaA';
 
+  const userAdminError = (error: any, fallback: string): Error => {
+    const msg = String(error?.message || '');
+    const code = error?.code;
+    if (code === 'PGRST202' || code === '42883' || /could not find the function/i.test(msg)) {
+      return new Error('User admin lock is not set up. Run supabase_users_admin_lock.sql in Supabase.');
+    }
+    return new Error(msg || fallback);
+  };
+
   // ── Multi-Device Add User ───────────────────────────────────────────────────
   // Routes through the offline queue: if the device is offline, the create is
   // persisted and replayed the moment connectivity returns — it can never be lost.
   const addUser = async (newUser: Omit<User, 'id'>): Promise<User> => {
+    if (!isOwner(user)) {
+      throw new Error('Only the software admin can add users.');
+    }
     const emailTaken = getLatestUsers().some(u => u.email.toLowerCase() === newUser.email.trim().toLowerCase());
     if (emailTaken) {
       throw new Error('A user with this email already exists. Try signing in instead.');
@@ -793,6 +853,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ...newUser,
       id: Date.now(),
       email: newUser.email.trim().toLowerCase(),
+      company_id: newUser.company_id ?? 1,
+      company_role: newUser.company_role ?? (newUser.role === 'admin' ? 'owner' : newUser.role === 'manager' ? 'manager' : 'agent'),
       status: newUser.status || 'active',
       is_online: false,
     };
@@ -806,15 +868,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       manager_id: (created as any).manager_id ?? null,
       manager_name: (created as any).manager_name ?? null,
       role: created.role,
+      company_id: created.company_id ?? 1,
+      company_role: created.company_role ?? (created.role === 'admin' ? 'owner' : created.role === 'manager' ? 'manager' : 'agent'),
       status: created.status,
       password: created.password || '@Pass2026',
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
 
-    const res = await offlineQueue.run({ kind: 'upsert', table: 'users', rows: [row], onConflict: 'email' });
-    if (res.error) {
-      throw new Error(`Failed to save user to cloud database: ${res.error}`);
+    const key = getOwnerWriteKey();
+    if (!key) {
+      throw new Error('Enter your owner write key in Companies & Plans first. Only the software admin can add users.');
+    }
+    const { error } = await supabase.rpc('owner_save_user', { p_key: key, p_user: row });
+    if (error) {
+      throw userAdminError(error, 'Failed to save user to cloud database.');
     }
 
     setUsers(prev => {
@@ -828,6 +896,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // ── Multi-Device Update User ────────────────────────────────────────────────
   const updateUser = async (id: number, updated: Partial<User>): Promise<void> => {
+    if (!isOwner(user)) {
+      throw new Error('Only the software admin can change users.');
+    }
     const cleanUpdated: Partial<User> = { ...updated };
     if (cleanUpdated.email) {
       cleanUpdated.email = cleanUpdated.email.trim().toLowerCase();
@@ -842,9 +913,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
     dbPayload.updated_at = new Date().toISOString();
 
-    const res = await offlineQueue.run({ kind: 'update', table: 'users', row: dbPayload, matchCol: 'id', matchVal: id });
-    if (res.error) {
-      throw new Error(`Failed to update user in cloud database: ${res.error}`);
+    const key = getOwnerWriteKey();
+    if (!key) {
+      throw new Error('Enter your owner write key in Companies & Plans first. Only the software admin can change users.');
+    }
+    const { error } = await supabase.rpc('owner_save_user', {
+      p_key: key,
+      p_user: { ...dbPayload, id },
+    });
+    if (error) {
+      throw userAdminError(error, 'Failed to update user in cloud database.');
     }
 
     setUsers(prev => {
@@ -876,9 +954,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // ── Multi-Device Delete User ────────────────────────────────────────────────
   const deleteUser = async (id: number): Promise<void> => {
-    const res = await offlineQueue.run({ kind: 'delete', table: 'users', matchCol: 'id', matchVals: [id] });
-    if (res.error) {
-      throw new Error(`Failed to delete user from cloud database: ${res.error}`);
+    if (!isOwner(user)) {
+      throw new Error('Only the software admin can delete users.');
+    }
+    const key = getOwnerWriteKey();
+    if (!key) {
+      throw new Error('Enter your owner write key in Companies & Plans first. Only the software admin can delete users.');
+    }
+    const { error } = await supabase.rpc('owner_delete_user', { p_key: key, p_user_id: id });
+    if (error) {
+      throw userAdminError(error, 'Failed to delete user from cloud database.');
     }
 
     setUsers(prev => {

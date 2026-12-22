@@ -9,7 +9,7 @@ import {
   Tooltip, Legend, Filler, ArcElement,
 } from 'chart.js';
 import { Bar, Line, Doughnut } from 'react-chartjs-2';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isCompanyOwner } from '../context/AuthContext';
 import { dataService, normalizeBankKey } from '../services/dataService';
 import { caseMatchesAgent, recordBelongsToAgentCases } from '../services/agentMatching';
 import { CaseFile, Collection } from '../types';
@@ -84,7 +84,7 @@ export const PowerBIDashboard: React.FC = () => {
   const { user, users } = useAuth();
   const cases = dataService.getCases(user!);
   const collections = dataService.getAllCollections();
-  const canEditTargets = user?.role === 'admin' || user?.role === 'manager';
+  const canEditTargets = isCompanyOwner(user) || user?.role === 'manager';
 
   // Live refresh: re-render whenever dataService data changes (sync, uploads, approvals)
   const [, setDataTick] = useState(0);

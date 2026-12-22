@@ -173,12 +173,12 @@ export async function recordLoginSession(user: User): Promise<LoginSession> {
   // Sync to users table for live agent tracking map
   if (loc.latitude && loc.longitude) {
     try {
-      supabase.from('users').update({
-        last_latitude: loc.latitude,
-        last_longitude: loc.longitude,
-        last_ping_at: now,
-        is_online: true,
-      }).eq('id', user.id).then();
+      supabase.rpc('app_update_user_presence', {
+        p_user_id: user.id,
+        p_latitude: loc.latitude,
+        p_longitude: loc.longitude,
+        p_is_online: true,
+      }).then(() => {}, () => {});
     } catch (_) {}
   }
 

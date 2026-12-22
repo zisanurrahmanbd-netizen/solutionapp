@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 
-export type PlanId = 'starter' | 'pro' | 'enterprise';
+export type PlanId = 'starter' | 'pro' | 'premium' | 'custom';
 
 export interface Plan {
   id: PlanId;
@@ -47,12 +47,12 @@ export const PLANS: Plan[] = [
     limits: { users: 25, cases: null },
   },
   {
-    id: 'enterprise',
-    name: 'Enterprise',
-    price: 'Custom',
+    id: 'premium',
+    name: 'Premium',
+    price: 'Let\'s talk',
     period: '',
-    description: 'For large banks and multi-branch agencies.',
-    features: ['Unlimited users', 'SSO & RBAC', 'Dedicated success manager', 'Custom integrations', 'SLA 99.9%'],
+    description: 'For large teams that need every function.',
+    features: ['Unlimited users', 'All functions', 'Role-based access', 'Priority support', 'Onboarding help'],
     durationDays: null,
     selfServe: false,
     ctaLabel: 'Contact sales',
@@ -60,6 +60,21 @@ export const PLANS: Plan[] = [
     limits: { users: null, cases: null },
   },
 ];
+
+/** Fourth option in price lists and the company package picker. Not a workspace plan. */
+export const CUSTOM_PLAN_CARD: Plan = {
+  id: 'custom',
+  name: 'Custom',
+  price: 'Your deal',
+  period: '',
+  description: 'A package built for your company: price, users, files and functions.',
+  features: ['You set the price', 'You set the user limit', 'You set the file limit', 'You pick the functions'],
+  durationDays: null,
+  selfServe: false,
+  ctaLabel: 'Talk to sales',
+  expiryLabel: 'Set by our team',
+  limits: { users: null, cases: null },
+};
 
 export interface WorkspaceSubscription {
   planId: PlanId;
@@ -87,15 +102,20 @@ export interface ActivatePlanCustomer {
 const STORAGE_KEY = 'recovery_workspace_subscription';
 const LEGACY_CLOUD_KEY = 'workspace_subscription_v1';
 
+// Fallback only, for when the server plan cannot be read. It is the free
+// Starter trial that starts now. It is not a paid plan.
+const defaultStart = new Date();
+const defaultEnd = new Date(defaultStart.getTime() + 14 * 86400000);
+
 export const DEFAULT_SUBSCRIPTION: WorkspaceSubscription = {
-  planId: 'pro',
-  planName: 'Pro',
-  price: 'BDT 4,999',
-  billingCycle: 'Monthly',
-  startedAt: '2026-12-20T00:00:00+06:00',
-  expiresAt: '2027-01-20T23:59:59+06:00',
+  planId: 'starter',
+  planName: 'Starter',
+  price: 'BDT 0',
+  billingCycle: '14-day trial',
+  startedAt: defaultStart.toISOString(),
+  expiresAt: defaultEnd.toISOString(),
   agencyName: 'Current workspace',
-  updatedAt: '2026-12-20T00:00:00+06:00',
+  updatedAt: defaultStart.toISOString(),
 };
 
 // The database sends its own time. Use it for the local countdown so changing
@@ -220,7 +240,7 @@ export function formatExpiry(iso: string): string {
 }
 
 export function getPlanForSubscription(subscription: WorkspaceSubscription): Plan {
-  return getPlan(subscription.planId) || PLANS[1];
+  return getPlan(subscription.planId) || PLANS[0];
 }
 
 async function fetchLegacySubscription(): Promise<WorkspaceSubscription> {

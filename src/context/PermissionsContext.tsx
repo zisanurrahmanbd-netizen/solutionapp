@@ -1,6 +1,6 @@
 ﻿import React, { createContext, useContext, useState, useEffect } from 'react';
 import { UserRole, User } from '../types';
-import { useAuth } from './AuthContext';
+import { useAuth, getCompanyRole } from './AuthContext';
 
 export interface AppPermissions {
   // Navigation Modules
@@ -214,8 +214,10 @@ export const PermissionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
       return overrides[perm]!;
     }
 
-    // Fall back to role permissions
-    const perms = rolePermissions[activeUser.role] || DEFAULT_ROLE_PERMISSIONS[activeUser.role];
+    // Fall back to role permissions. A company owner gets full company access
+    // without using the single software-admin account role.
+    const effectiveRole: UserRole = getCompanyRole(activeUser) === 'owner' ? 'admin' : activeUser.role;
+    const perms = rolePermissions[effectiveRole] || DEFAULT_ROLE_PERMISSIONS[effectiveRole];
     return !!perms[perm];
   };
 

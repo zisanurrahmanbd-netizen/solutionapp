@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isCompanyOwner, getCompanyRole } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { dataService, getAllSystemBanks } from '../services/dataService';
 import { mapRowToContactData } from '../services/rowMapping';
@@ -58,8 +58,8 @@ export const BankContactsPage: React.FC = () => {
 
   // ── Excel upload (admin): replaces the whole contact directory ──────
   const uploadInputRef = useRef<HTMLInputElement>(null);
-  const isAdmin = user?.role === 'admin';
-  const canExport = user?.role === 'admin' || user?.role === 'manager';
+  const isAdmin = isCompanyOwner(user);
+  const canExport = isAdmin || getCompanyRole(user) === 'manager';
   const [uploadingContacts, setUploadingContacts] = useState(false);
   const [uploadMsg, setUploadMsg] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -549,7 +549,7 @@ export const BankContactsPage: React.FC = () => {
                   </div>
                 </div>
 
-                {user?.role === 'admin' && (
+                {isAdmin && (
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => openEditModal(contact)}

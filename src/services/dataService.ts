@@ -3,6 +3,12 @@ import { Bank, Product, CaseFile, CheckIn, Collection, CaseRemark, BankContact, 
 import { PREBUILT_TEMPLATES } from './templateService';
 import { offlineQueue } from './offlineQueue';
 import { applyCloudBranding, BRANDING_CLOUD_KEY } from '../context/BrandingContext';
+import {
+  getActiveCompanyId,
+  getCaseCompanyId,
+  subscribeCompanies,
+  withCaseCompanyTag,
+} from './companyService';
 
 /**
  * Fetch ALL rows from a Supabase table with pagination.
@@ -394,6 +400,7 @@ function mapCaseToDb(c: CaseFile): any {
     total_collected_amount: Number(c.total_collected_amount) || 0,
     extra_attributes: {
       ...(c.extra_attributes || {}),
+      company_id: getCaseCompanyId(c),
       AGENT_NAME: c.agent_name || '',
       COLLECTOR_NAME: c.collector_name || '',
       BANK_NAME: c.bank_name || c.extra_attributes?.BANK_NAME || c.bank?.name || '',
@@ -504,6 +511,8 @@ class DataService {
       } catch (_) {}
       localStorage.setItem('rc_status_repair_v1', '1');
     }
+    // Active company changed: every view that reads cases must refresh.
+    subscribeCompanies(() => this.notifySubscribers());
     // Initial pull from Supabase on startup
     this.syncWithCloud();
     // Set up real-time subscriptions for instant cross-device sync
@@ -1335,8 +1344,11 @@ class DataService {
   }
 
   public getCases(user: User): CaseFile[] {
-    let list = [...this.cases];
-    if (user.role === 'manager') {
+    // Each company sees only its own files. Legacy files with no company tag
+    // belong to the default company UCCL (id 1).
+    const activeCompanyId = getActiveCompanyId();
+    let list = this.cases.filter(c => getCaseCompanyId(c) === activeCompanyId);
+    if (user.role === 'manager' && user.company_role !== 'owner') {
       list = list.filter(c => c.assigned_manager_id === user.id);
     } else if (user.role === 'agent') {
       const uName = (user.name || '').trim().toLowerCase();
@@ -1393,14 +1405,23 @@ class DataService {
   }
 
   private async doReplaceAllCasesFromSheet(caseDataList: Record<string, any>[]) {
+    const activeCompanyId = getActiveCompanyId();
+    // Files that belong to other companies stay untouched by this upload.
+    const otherCompanyCases = this.cases.filter(c => getCaseCompanyId(c) !== activeCompanyId);
+    const companyCases = this.cases.filter(c => getCaseCompanyId(c) === activeCompanyId);
+
     if (caseDataList.length === 0) {
-      this.cases = [];
+      this.cases = otherCompanyCases;
       this.saveState();
       this.notifySubscribers();
-      // Also wipe from Supabase so cloud sync doesn't restore old data
-      try {
-        await supabase.from('cases').delete().neq('id', 0);
-      } catch (_) {}
+      if (otherCompanyCases.length > 0) {
+        await this.pushAllCasesToCloudStrict(otherCompanyCases);
+      } else {
+        // No company has files left: wipe the cloud table too
+        try {
+          await supabase.from('cases').delete().neq('id', 0);
+        } catch (_) {}
+      }
       return;
     }
 
@@ -1457,7 +1478,8 @@ class DataService {
       }
 
       // Try to reuse existing case id by file number to preserve visit/remark references
-      const existingCase = this.cases.find(c =>
+      // (only inside the active company; another company may use the same file number)
+      const existingCase = companyCases.find(c =>
         c.file_number.trim().toLowerCase() === String(data.file_number || '').trim().toLowerCase()
       );
 
@@ -1516,6 +1538,7 @@ class DataService {
         extra_attributes: { 
           ...(existingCase?.extra_attributes || {}), 
           ...(data.extra_attributes || {}), 
+          company_id: activeCompanyId,
           AGENT_NAME: rawAgentName, 
           COLLECTOR_NAME: collectorName,
           FILE_STATUS: data.file_status !== undefined ? data.file_status : (existingCase?.extra_attributes?.FILE_STATUS || ''),
@@ -1531,12 +1554,13 @@ class DataService {
       };
     });
 
-    this.cases = newCases;
+    this.cases = [...otherCompanyCases, ...newCases];
     this.saveState();
     this.notifySubscribers();
 
-    // Push immediately to Supabase Cloud so all devices and users receive the exact data
-    await this.pushAllCasesToCloudStrict(newCases);
+    // Push immediately to Supabase Cloud so all devices and users receive the exact data.
+    // The list keeps other companies' files so their rows are not deleted.
+    await this.pushAllCasesToCloudStrict(this.cases);
   }
 
   // ── Google Sheets full-replace sync for Bank Contacts ───────────────
@@ -1748,7 +1772,23 @@ class DataService {
   }
 
   public getAllCollections(): Collection[] {
-    return [...this.collections].sort((a, b) => new Date(b.collected_at).getTime() - new Date(a.collected_at).getTime());
+    const ids = this.getActiveCompanyCaseIds();
+    return this.collections
+      .filter(c => ids.has(c.case_file_id))
+      .sort((a, b) => new Date(b.collected_at).getTime() - new Date(a.collected_at).getTime());
+  }
+
+  /** Case ids owned by the active company. */
+  private getActiveCompanyCaseIds(): Set<number> {
+    const activeCompanyId = getActiveCompanyId();
+    return new Set(
+      this.cases.filter(c => getCaseCompanyId(c) === activeCompanyId).map(c => Number(c.id))
+    );
+  }
+
+  /** Number of files owned by a company (used by the admin Companies page). */
+  public getCompanyFileCount(companyId: number): number {
+    return this.cases.filter(c => getCaseCompanyId(c) === Number(companyId)).length;
   }
 
   public verifyCollection(collectionId: number, status: 'approved' | 'rejected', reason?: string, verifierName?: string): Collection | null {
@@ -1965,14 +2005,17 @@ class DataService {
       const st = String(col.status || '').toLowerCase();
       return st !== 'rejected';
     };
+    // Only count collections that belong to the active company's files.
+    const activeCaseIds = new Set(cases.map(c => Number(c.id)));
+    const scopedCollections = this.collections.filter(col => activeCaseIds.has(Number(col.case_file_id)));
     if (user.role === 'agent') {
-      const agentColsTotal = this.collections
+      const agentColsTotal = scopedCollections
         .filter(col => col.agent_id === user.id && approvedOf(col))
         .reduce((sum, col) => sum + (Number(col.amount) || 0), 0);
       const casesCollectedTotal = cases.reduce((acc, c) => acc + (c.total_collected_amount || 0), 0);
       totalCollected = Math.max(agentColsTotal, casesCollectedTotal);
     } else {
-      const ledgerTotal = this.collections.reduce((sum, col) => approvedOf(col) ? sum + (Number(col.amount) || 0) : sum, 0);
+      const ledgerTotal = scopedCollections.reduce((sum, col) => approvedOf(col) ? sum + (Number(col.amount) || 0) : sum, 0);
       const casesCollectedTotal = cases.reduce((acc, c) => acc + (c.total_collected_amount || 0), 0);
       totalCollected = Math.max(ledgerTotal, casesCollectedTotal);
     }
@@ -2078,7 +2121,8 @@ class DataService {
       email: (u.email || '').trim().toLowerCase(),
     }));
 
-    this.cases.forEach(c => {
+    const activeCompanyId = getActiveCompanyId();
+    this.cases.filter(c => getCaseCompanyId(c) === activeCompanyId).forEach(c => {
       const rawName = (c.agent_name || c.extra_attributes?.['AGENT_NAME'] || c.extra_attributes?.['AGENT'] || '').trim();
       if (!rawName) return;
 
@@ -2121,7 +2165,8 @@ class DataService {
     const casesToSync: CaseFile[] = [];
 
     newCases.forEach(item => {
-      const existing = this.cases.find(c => c.file_number === item.file_number);
+      const activeCompanyId = getActiveCompanyId();
+      const existing = this.cases.find(c => getCaseCompanyId(c) === activeCompanyId && c.file_number === item.file_number);
       const agentName = item.agent_name || item.extra_attributes?.['AGENT_NAME'] || item.extra_attributes?.['AGENT'] || '';
       
       // Auto-match assigned_agent_id if user exists
@@ -2138,6 +2183,7 @@ class DataService {
         Object.assign(existing, item, { 
           agent_name: agentName || existing.agent_name,
           assigned_agent_id: matchedAgentId || existing.assigned_agent_id,
+          extra_attributes: withCaseCompanyTag({ ...existing.extra_attributes, ...(item.extra_attributes || {}) }, activeCompanyId),
           updated_at: new Date().toISOString() 
         });
         casesToSync.push(existing);
@@ -2164,7 +2210,7 @@ class DataService {
           total_collected_amount: 0,
           allocation_date: item.allocation_date || new Date().toISOString().split('T')[0],
           expiry_date: item.expiry_date || new Date(Date.now() + 60 * 86400000).toISOString().split('T')[0],
-          extra_attributes: item.extra_attributes || {}
+          extra_attributes: withCaseCompanyTag(item.extra_attributes, activeCompanyId)
         });
         this.cases.push(fullCase);
         casesToSync.push(fullCase);

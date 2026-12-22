@@ -2,3 +2,12 @@ project_id = "qjcuzydfxbdhepcumale"
 
 [functions.payment-webhook]
 verify_jwt = false
+
+[functions.create-checkout]
+verify_jwt = false
+
+[functions.payment-ipn]
+verify_jwt = false
+
+[functions.payment-return]
+verify_jwt = false

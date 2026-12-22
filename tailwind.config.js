@@ -1,4 +1,36 @@
 /** @type {import('tailwindcss').Config} */
+
+// Banking palette: white, charcoal and one deep green accent.
+// The old indigo / violet / blue / purple ramps are mapped to this palette so
+// every existing screen uses the new colours without a class-by-class rewrite.
+const green = {
+  50: '#eef5f1',
+  100: '#d8e9e0',
+  200: '#b1d3c2',
+  300: '#82b69f',
+  400: '#4f9378',
+  500: '#2f765d',
+  600: '#1d5d46',
+  700: '#174a38',
+  800: '#133c2e',
+  900: '#0f3125',
+  950: '#071d16',
+};
+
+const neutral = {
+  50: '#f6f6f5',
+  100: '#e7e7e5',
+  200: '#d1d1ce',
+  300: '#b0b0ac',
+  400: '#8a8a85',
+  500: '#6b6b66',
+  600: '#555551',
+  700: '#454541',
+  800: '#2f2f2c',
+  900: '#1c1c1a',
+  950: '#111110',
+};
+
 export default {
   content: [
     "./index.html",
@@ -8,7 +40,20 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Keep legacy brand ramp (zinc) during migration
+        // Deep green accent
+        bank: green,
+        indigo: green,
+        emerald: green,
+        blue: green,
+        sky: green,
+        cyan: green,
+        teal: green,
+        // Charcoal / warm neutral
+        violet: neutral,
+        purple: neutral,
+        pink: neutral,
+        fuchsia: neutral,
+        // Legacy brand ramp (zinc)
         brand: {
           50: '#fafafa',
           100: '#f4f4f5',
@@ -21,31 +66,13 @@ export default {
           800: '#27272a',
           900: '#18181b',
         },
-        // PRIMARY — trust + money-positive. Formalizes the app's emerald.
-        primary: {
-          50: '#ecfdf5',
-          100: '#d1fae5',
-          200: '#a7f3d0',
-          300: '#6ee7b7',
-          400: '#34d399',
-          500: '#10b981',
-          600: '#059669',
-          700: '#047857',
-          800: '#065f46',
-          900: '#064e3b',
-        },
-        // ACCENT — data-viz & informational only, never actions.
-        accent: {
-          400: '#38bdf8',
-          500: '#0ea5e9',
-          600: '#0284c7',
-        },
-        // SEMANTIC — single source of truth for states.
+        // Semantic states
+        primary: green,
         success: {
-          50: '#ecfdf5',
-          500: '#10b981',
-          600: '#059669',
-          700: '#047857',
+          50: green[50],
+          500: green[500],
+          600: green[600],
+          700: green[700],
         },
         warning: {
           50: '#fffbeb',
@@ -60,13 +87,12 @@ export default {
           700: '#be123c',
         },
         info: {
-          50: '#f0f9ff',
-          500: '#0ea5e9',
-          600: '#0284c7',
+          50: green[50],
+          500: green[500],
+          600: green[600],
         },
       },
       fontSize: {
-        // Explicit scale — replaces ad-hoc text-[9px]/[10px]/[11px]
         '2xs': ['11px', { lineHeight: '16px' }],
         'xs': ['12px', { lineHeight: '18px' }],
         'sm': ['13px', { lineHeight: '20px' }],
@@ -77,40 +103,31 @@ export default {
         '3xl': ['30px', { lineHeight: '38px' }],
       },
       fontFamily: {
-        // Inter Variable — self-hosted so the offline PWA shell keeps its type.
-        sans: ['"Plus Jakarta Sans"', '"Inter Variable"', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        display: ['"Plus Jakarta Sans"', '"Inter Variable"', 'Inter', 'ui-sans-serif', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
-        // Numbers: tabular alignment without monospace's visual noise.
-        numeric: ['"Inter Variable"', 'Inter', 'ui-sans-serif', 'sans-serif'],
+        sans: ['"IBM Plex Sans"', '"Inter Variable"', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['"IBM Plex Sans"', '"Inter Variable"', 'Inter', 'ui-sans-serif', 'sans-serif'],
+        mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
+        numeric: ['"IBM Plex Sans"', '"Inter Variable"', 'Inter', 'ui-sans-serif', 'sans-serif'],
       },
       animation: {
-        'page-in': 'pageIn 0.32s cubic-bezier(0.16, 1, 0.3, 1)',
-        'card-in': 'cardIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both',
-        'float': 'float 4s ease-in-out infinite',
-        'gradient': 'gradientShift 6s ease infinite',
-        'shimmer': 'shimmer 2s infinite',
-        'pulse-ring': 'pulseRing 2s infinite',
+        'page-in': 'pageIn 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+        'card-in': 'cardIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both',
       },
       keyframes: {
-        pageIn: { from: { opacity: '0', transform: 'translateY(10px) scale(0.995)' }, to: { opacity: '1', transform: 'translateY(0) scale(1)' } },
-        cardIn: { from: { opacity: '0', transform: 'translateY(14px) scale(0.98)' }, to: { opacity: '1', transform: 'translateY(0) scale(1)' } },
-        float: { '0%,100%': { transform: 'translateY(0px)' }, '50%': { transform: 'translateY(-8px)' } },
-        gradientShift: { '0%': { backgroundPosition: '0% 50%' }, '50%': { backgroundPosition: '100% 50%' }, '100%': { backgroundPosition: '0% 50%' } },
-        shimmer: { '0%': { backgroundPosition: '-200% 0' }, '100%': { backgroundPosition: '200% 0' } },
-        pulseRing: { '0%': { boxShadow: '0 0 0 0 rgba(79,70,229,0.45)' }, '70%': { boxShadow: '0 0 0 10px rgba(79,70,229,0)' }, '100%': { boxShadow: '0 0 0 0 rgba(79,70,229,0)' } },
+        pageIn: { from: { opacity: '0', transform: 'translateY(6px)' }, to: { opacity: '1', transform: 'translateY(0)' } },
+        cardIn: { from: { opacity: '0', transform: 'translateY(8px)' }, to: { opacity: '1', transform: 'translateY(0)' } },
       },
       boxShadow: {
-        // Elevation ladder — dark mode relies on borders, not shadows.
         xs: '0 1px 2px 0 rgb(9 9 11 / 0.05)',
-        sm: '0 1px 3px 0 rgb(9 9 11 / 0.08), 0 1px 2px -1px rgb(9 9 11 / 0.06)',
-        md: '0 4px 12px -2px rgb(9 9 11 / 0.10)',
-        lg: '0 12px 32px -8px rgb(9 9 11 / 0.18)',
+        sm: '0 1px 2px 0 rgb(9 9 11 / 0.06)',
+        md: '0 4px 10px -4px rgb(9 9 11 / 0.10)',
+        lg: '0 10px 24px -12px rgb(9 9 11 / 0.18)',
+        xl: '0 18px 40px -20px rgb(9 9 11 / 0.28)',
+        '2xl': '0 24px 50px -24px rgb(9 9 11 / 0.35)',
       },
       borderRadius: {
-        xl: '0.75rem',
-        '2xl': '1rem',
-        '3xl': '1.25rem',
+        xl: '0.5rem',
+        '2xl': '0.75rem',
+        '3xl': '1rem',
       },
     },
   },

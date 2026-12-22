@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isCompanyOwner } from '../context/AuthContext';
 import { dataService } from '../services/dataService';
 import { exportTableToExcel, exportTableToPdf } from '../services/exportService';
 import { AccessibleModal } from '../components/AccessibleModal';
@@ -90,7 +90,7 @@ export const TotalCashCollected: React.FC<TotalCashCollectedProps> = ({ onSelect
     // (e.g. ids arriving from Supabase as strings or from Date.now()).
     const map = new Map<string, CaseFile>();
     // For admin, load all cases so every collection file matches
-    const casesToMap = user?.role === 'admin' ? dataService.getCases({ role: 'admin' } as any) : allCases;
+    const casesToMap = isCompanyOwner(user) ? dataService.getCases({ role: 'admin' } as any) : allCases;
     casesToMap.forEach(c => map.set(String(c.id), c));
     return map;
   }, [allCases, user]);

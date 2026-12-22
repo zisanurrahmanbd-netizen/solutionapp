@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isCompanyOwner } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { dataService } from '../services/dataService';
 import { CaseFile } from '../types';
@@ -286,7 +286,7 @@ export const FileUpdateExportPage: React.FC<{ onSelectCase?: (id: number) => voi
   };
 
   // Export is restricted to Admin & Manager only
-  const canExport = user?.role === 'admin' || user?.role === 'manager';
+  const canExport = isCompanyOwner(user) || user?.role === 'manager';
   if (!canExport) {
     return (
       <div className="p-6 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 max-w-lg">

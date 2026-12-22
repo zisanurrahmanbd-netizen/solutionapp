@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isOwner, roleForCompanyRole, getCompanyRole } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { User, UserRole } from '../types';
+import { useCompany } from '../hooks/useCompany';
+import { DEFAULT_COMPANY_ID, hasOwnerWriteKey } from '../services/companyService';
+import { User, UserRole, CompanyRole } from '../types';
 import { RolePermissionsModal } from '../components/RolePermissionsModal';
 import { 
   Users, 
@@ -27,6 +29,9 @@ import { dataService } from '../services/dataService';
 export const TeamManagementPage: React.FC = () => {
   const { users, addUser, updateUser, deleteUser, user: currentUser } = useAuth();
   const { t } = useLanguage();
+  const { companies, activeCompanyId } = useCompany();
+  const owner = isOwner(currentUser);
+  const myCompanyId = owner ? (activeCompanyId || DEFAULT_COMPANY_ID) : (Number(currentUser?.company_id) || DEFAULT_COMPANY_ID);
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -43,17 +48,24 @@ export const TeamManagementPage: React.FC = () => {
     email: '',
     phone: '',
     role: 'agent' as UserRole,
+    company_id: myCompanyId,
+    company_role: 'agent' as CompanyRole,
     employee_id: '',
     manager_id: 2,
     password: '',
     status: 'active' as 'active' | 'inactive',
   });
 
-  const managers = users.filter(u => u.role === 'manager');
-  const unregisteredAgents = dataService.getUnregisteredAgents(users);
+  // Company users see only their own company's users. The owner sees all.
+  const scopedUsers = owner
+    ? users
+    : users.filter(u => (Number(u.company_id) || DEFAULT_COMPANY_ID) === myCompanyId);
+  const managers = scopedUsers.filter(u => getCompanyRole(u) === 'manager');
+  const unregisteredAgents = dataService.getUnregisteredAgents(scopedUsers);
+  const companyName = (id?: number) => companies.find(c => c.id === (Number(id) || DEFAULT_COMPANY_ID))?.name || 'UCCL';
 
-  const filtered = users.filter(u => {
-    const matchesRole = roleFilter === 'all' || u.role === roleFilter;
+  const filtered = scopedUsers.filter(u => {
+    const matchesRole = roleFilter === 'all' || getCompanyRole(u) === roleFilter;
     const matchesSearch = !searchQuery || 
       u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -67,7 +79,9 @@ export const TeamManagementPage: React.FC = () => {
       email: '',
       phone: '',
       role: 'agent',
-      employee_id: `AGT-00${users.length + 1}`,
+      company_id: myCompanyId,
+      company_role: 'agent',
+      employee_id: `AGT-00${scopedUsers.length + 1}`,
       manager_id: managers[0]?.id || 2,
       password: '',
       status: 'active',
@@ -82,7 +96,9 @@ export const TeamManagementPage: React.FC = () => {
       email: cleanEmail,
       phone: '',
       role: 'agent',
-      employee_id: `AGT-00${users.length + 1}`,
+      company_id: myCompanyId,
+      company_role: 'agent',
+      employee_id: `AGT-00${scopedUsers.length + 1}`,
       manager_id: managers[0]?.id || 2,
       password: '@Pass2026',
       status: 'active',
@@ -97,6 +113,8 @@ export const TeamManagementPage: React.FC = () => {
       email: u.email,
       phone: u.phone || '',
       role: u.role,
+      company_id: Number(u.company_id) || DEFAULT_COMPANY_ID,
+      company_role: getCompanyRole(u),
       employee_id: u.employee_id || '',
       manager_id: u.manager_id || (managers[0]?.id || 2),
       password: u.password || '',
@@ -110,6 +128,10 @@ export const TeamManagementPage: React.FC = () => {
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!owner) {
+      setSaveError('Only the software admin can add users.');
+      return;
+    }
     if (!formData.name || !formData.email) return;
 
     setSavingUser(true);
@@ -119,10 +141,12 @@ export const TeamManagementPage: React.FC = () => {
         name: formData.name.trim(),
         email: formData.email.trim().toLowerCase(),
         phone: formData.phone.trim(),
-        role: formData.role,
+        role: roleForCompanyRole(formData.company_role),
+        company_id: formData.company_id,
+        company_role: formData.company_role,
         employee_id: formData.employee_id.trim(),
-        manager_id: formData.role === 'agent' ? Number(formData.manager_id) : undefined,
-        manager_name: formData.role === 'agent' ? managers.find(m => m.id === Number(formData.manager_id))?.name : undefined,
+        manager_id: formData.company_role === 'agent' ? Number(formData.manager_id) : undefined,
+        manager_name: formData.company_role === 'agent' ? managers.find(m => m.id === Number(formData.manager_id))?.name : undefined,
         password: formData.password || '@Pass2026',
         status: formData.status,
       });
@@ -136,6 +160,10 @@ export const TeamManagementPage: React.FC = () => {
 
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!owner) {
+      setSaveError('Only the software admin can change users.');
+      return;
+    }
     if (!selectedUser || !formData.name || !formData.email) return;
 
     setSavingUser(true);
@@ -145,10 +173,12 @@ export const TeamManagementPage: React.FC = () => {
         name: formData.name.trim(),
         email: formData.email.trim().toLowerCase(),
         phone: formData.phone.trim(),
-        role: formData.role,
+        role: roleForCompanyRole(formData.company_role),
+        company_id: formData.company_id,
+        company_role: formData.company_role,
         employee_id: formData.employee_id.trim(),
-        manager_id: formData.role === 'agent' ? Number(formData.manager_id) : undefined,
-        manager_name: formData.role === 'agent' ? managers.find(m => m.id === Number(formData.manager_id))?.name : undefined,
+        manager_id: formData.company_role === 'agent' ? Number(formData.manager_id) : undefined,
+        manager_name: formData.company_role === 'agent' ? managers.find(m => m.id === Number(formData.manager_id))?.name : undefined,
         status: formData.status,
       };
       if (formData.password) {
@@ -166,6 +196,7 @@ export const TeamManagementPage: React.FC = () => {
   };
 
   const handleDelete = (id: number, name: string) => {
+    if (!owner) return;
     if (id === currentUser?.id) {
       alert("You cannot delete your own account!");
       return;
@@ -176,6 +207,7 @@ export const TeamManagementPage: React.FC = () => {
   };
 
   const toggleUserStatus = (u: User) => {
+    if (!owner) return;
     const nextStatus = u.status === 'active' ? 'inactive' : 'active';
     updateUser(u.id, { status: nextStatus });
   };
@@ -193,27 +225,40 @@ export const TeamManagementPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => { setPermsUserId(null); setShowPermsModal(true); }}
-            className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md shadow-indigo-600/30 flex items-center gap-2 transition-all"
-          >
-            <Shield className="w-4 h-4" />
-            <span>{t('team.perms_btn', 'Roles & Permissions Control')}</span>
-          </button>
+        {owner && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => { setPermsUserId(null); setShowPermsModal(true); }}
+              className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md shadow-indigo-600/30 flex items-center gap-2 transition-all"
+            >
+              <Shield className="w-4 h-4" />
+              <span>{t('team.perms_btn', 'Roles & Permissions Control')}</span>
+            </button>
 
-          <button
-            onClick={openAddModal}
-            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md shadow-emerald-600/30 flex items-center gap-2 transition-all"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{t('team.add_user', 'Add New User / Agent')}</span>
-          </button>
-        </div>
+            <button
+              onClick={openAddModal}
+              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md shadow-emerald-600/30 flex items-center gap-2 transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{t('team.add_user', 'Add New User / Agent')}</span>
+            </button>
+          </div>
+        )}
       </div>
 
+      {!owner && (
+        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+          View only. Only the software admin can add or change users.
+        </div>
+      )}
+      {owner && !hasOwnerWriteKey() && (
+        <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs font-semibold text-amber-700 dark:text-amber-300">
+          Enter your owner write key in Companies &amp; Plans first. The server needs it to save users.
+        </div>
+      )}
+
       {/* Unregistered Agents Alert Banner */}
-      {unregisteredAgents.length > 0 && (
+      {owner && unregisteredAgents.length > 0 && (
         <div className="p-5 rounded-3xl bg-amber-500/10 border border-amber-500/30 shadow-sm space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 font-extrabold text-sm">
@@ -275,11 +320,10 @@ export const TeamManagementPage: React.FC = () => {
             onChange={(e) => setRoleFilter(e.target.value)}
             className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-800 dark:text-slate-200"
           >
-            <option value="all">{t('team.all_roles', 'All Roles')} ({users.length})</option>
-            <option value="admin">{t('team.role_admin', 'Administrators')}</option>
-            <option value="manager">{t('team.role_manager', 'Team Managers')}</option>
-            <option value="agent">{t('team.role_agent', 'Field Agents')}</option>
-            <option value="cs">{t('team.role_cs', 'Customer Service (C.S.)')}</option>
+            <option value="all">{t('team.all_roles', 'All Roles')} ({scopedUsers.length})</option>
+            <option value="owner">Company Owner</option>
+            <option value="manager">{t('team.role_manager', 'Managers')}</option>
+            <option value="agent">{t('team.role_agent', 'Agents')}</option>
           </select>
         </div>
       </div>
@@ -298,9 +342,8 @@ export const TeamManagementPage: React.FC = () => {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-2xl font-bold flex items-center justify-center text-xs sm:text-sm flex-shrink-0 shadow-sm ${
-                    u.role === 'admin' ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20' :
-                    u.role === 'manager' ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20' :
-                    u.role === 'cs' ? 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20' :
+                    getCompanyRole(u) === 'owner' ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20' :
+                    getCompanyRole(u) === 'manager' ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20' :
                     'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
                   }`}>
                     {u.name.charAt(0)}
@@ -311,12 +354,11 @@ export const TeamManagementPage: React.FC = () => {
                     </h3>
                     <div className="flex items-center gap-1.5 mt-0.5">
                       <span className={`text-[9px] sm:text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                        u.role === 'admin' ? 'bg-purple-500/15 text-purple-600 dark:text-purple-300' :
-                        u.role === 'manager' ? 'bg-blue-500/15 text-blue-600 dark:text-blue-300' :
-                        u.role === 'cs' ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300' :
+                        getCompanyRole(u) === 'owner' ? 'bg-purple-500/15 text-purple-600 dark:text-purple-300' :
+                        getCompanyRole(u) === 'manager' ? 'bg-blue-500/15 text-blue-600 dark:text-blue-300' :
                         'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
                       }`}>
-                        {u.role === 'admin' ? t('team.role_admin', 'Admin') : u.role === 'manager' ? t('team.role_manager', 'Manager') : u.role === 'cs' ? t('team.role_cs', 'C.S.') : t('team.role_agent', 'Agent')}
+                        {getCompanyRole(u) === 'owner' ? 'Company Owner' : getCompanyRole(u) === 'manager' ? 'Manager' : 'Agent'}
                       </span>
                       <span className={`text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
                         u.status === 'inactive' ? 'bg-rose-500/10 text-rose-600 border border-rose-500/20' : 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20'
@@ -335,6 +377,10 @@ export const TeamManagementPage: React.FC = () => {
 
               {/* Details List */}
               <div className="space-y-1.5 text-xs pt-2.5 border-t border-slate-100 dark:border-slate-800/80">
+                <div className="grid grid-cols-[85px_1fr] items-center gap-1">
+                  <span className="text-slate-400 font-semibold">{t('cases.status') === 'অবস্থা' ? 'কোম্পানি:' : 'Company:'}</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">{companyName(u.company_id)}</span>
+                </div>
                 <div className="grid grid-cols-[85px_1fr] items-center gap-1">
                   <span className="text-slate-400 font-semibold">{t('cases.status') === 'অবস্থা' ? 'আইডি:' : 'Employee ID:'}</span>
                   <span className="font-mono font-bold text-slate-800 dark:text-slate-200 truncate">{u.employee_id || 'N/A'}</span>
@@ -356,7 +402,8 @@ export const TeamManagementPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Action Buttons: Edit, Toggle Status, Delete */}
+            {/* Action Buttons: Edit, Toggle Status, Delete (software admin only) */}
+            {owner && (
             <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-1.5 text-xs">
               <button
                 onClick={() => toggleUserStatus(u)}
@@ -401,6 +448,7 @@ export const TeamManagementPage: React.FC = () => {
                 )}
               </div>
             </div>
+            )}
           </div>
         ))}
       </div>
@@ -430,18 +478,31 @@ export const TeamManagementPage: React.FC = () => {
                 />
               </div>
 
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Company</label>
+                <select
+                  value={formData.company_id}
+                  disabled={!owner}
+                  onChange={(e) => setFormData({ ...formData, company_id: Number(e.target.value) })}
+                  className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white font-bold disabled:opacity-75 disabled:cursor-not-allowed"
+                >
+                  {companies.map(c => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Role</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Company Role</label>
                   <select
-                    value={formData.role}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value as UserRole })}
+                    value={formData.company_role}
+                    onChange={(e) => setFormData({ ...formData, company_role: e.target.value as CompanyRole })}
                     className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white font-bold"
                   >
-                    <option value="admin">Administrator</option>
-                    <option value="manager">Team Manager</option>
-                    <option value="cs">Customer Service (C.S.)</option>
-                    <option value="agent">Field Agent</option>
+                    <option value="owner">Company Owner</option>
+                    <option value="manager">Manager</option>
+                    <option value="agent">Agent</option>
                   </select>
                 </div>
                 <div>
@@ -496,7 +557,7 @@ export const TeamManagementPage: React.FC = () => {
                 </p>
               </div>
 
-              {formData.role === 'agent' && (
+              {formData.company_role === 'agent' && (
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Reporting Manager</label>
                   <select
@@ -562,19 +623,32 @@ export const TeamManagementPage: React.FC = () => {
                 />
               </div>
 
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Company</label>
+                <select
+                  value={formData.company_id}
+                  disabled={!owner || selectedUser?.email.toLowerCase() === 'zisanurrahmanbd@gmail.com'}
+                  onChange={(e) => setFormData({ ...formData, company_id: Number(e.target.value) })}
+                  className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white font-bold disabled:opacity-75 disabled:cursor-not-allowed"
+                >
+                  {companies.map(c => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Role</label>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Company Role</label>
                   <select
-                    value={formData.role}
+                    value={formData.company_role}
                     disabled={selectedUser?.email.toLowerCase() === 'zisanurrahmanbd@gmail.com'}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value as UserRole })}
+                    onChange={(e) => setFormData({ ...formData, company_role: e.target.value as CompanyRole })}
                     className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white font-bold disabled:opacity-75 disabled:cursor-not-allowed"
                   >
-                    <option value="admin">Administrator (Super Admin)</option>
-                    <option value="manager">Team Manager</option>
-                    <option value="cs">Customer Service (C.S.)</option>
-                    <option value="agent">Field Agent</option>
+                    <option value="owner">Company Owner</option>
+                    <option value="manager">Manager</option>
+                    <option value="agent">Agent</option>
                   </select>
                 </div>
                 <div>
@@ -622,7 +696,7 @@ export const TeamManagementPage: React.FC = () => {
                 />
               </div>
 
-              {formData.role === 'agent' && (
+              {formData.company_role === 'agent' && (
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Reporting Manager</label>
                   <select

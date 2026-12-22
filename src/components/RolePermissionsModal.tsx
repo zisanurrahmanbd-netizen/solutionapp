@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, getCompanyRole } from '../context/AuthContext';
 import { usePermissions, DEFAULT_ROLE_PERMISSIONS, AppPermissions, PermissionKey } from '../context/PermissionsContext';
 import { UserRole, User } from '../types';
 import { 
@@ -96,7 +96,8 @@ export const RolePermissionsModal: React.FC<RolePermissionsModalProps> = ({ isOp
 
   const toggleUserPerm = (key: PermissionKey) => {
     if (!targetUser) return;
-    const baseVal = rolePermissions[targetUser.role]?.[key] ?? DEFAULT_ROLE_PERMISSIONS[targetUser.role][key];
+    const baseRole: UserRole = getCompanyRole(targetUser) === 'owner' ? 'admin' : targetUser.role;
+    const baseVal = rolePermissions[baseRole]?.[key] ?? DEFAULT_ROLE_PERMISSIONS[baseRole][key];
     const currentVal = typeof currentUserOverrides[key] === 'boolean' ? currentUserOverrides[key]! : baseVal;
     const next = { ...currentUserOverrides, [key]: !currentVal };
     updateUserOverrides(selectedUserId, next);
@@ -195,7 +196,7 @@ export const RolePermissionsModal: React.FC<RolePermissionsModalProps> = ({ isOp
             >
               {users.map(u => (
                 <option key={u.id} value={u.id}>
-                  {u.name} ({u.role.toUpperCase()} - {u.employee_id || 'ID'}) [{u.status.toUpperCase()}]
+                  {u.name} ({(getCompanyRole(u) === 'owner' ? 'COMPANY OWNER' : getCompanyRole(u)).toUpperCase()} - {u.employee_id || 'ID'}) [{u.status.toUpperCase()}]
                 </option>
               ))}
             </select>

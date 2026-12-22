@@ -25,7 +25,7 @@ export const Layout: React.FC<LayoutProps> = ({ currentPage, onNavigate, onSearc
   };
 
   return (
-    <div className="min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-zinc-50 dark:bg-black text-zinc-900 dark:text-zinc-100 flex transition-colors">
+    <div className="min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-zinc-50 dark:bg-[#0b0d0c] text-zinc-900 dark:text-zinc-100 flex transition-colors">
       <Sidebar
         currentPage={currentPage}
         onNavigate={onNavigate}
