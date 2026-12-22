@@ -16,6 +16,9 @@ import {
   Plan,
 } from '../services/subscriptionService';
 
+// Relative to the app base so images work on a custom domain and on a repo subpath.
+const asset = (path: string) => `${import.meta.env.BASE_URL}${path}`;
+
 interface PublicSiteProps {
   onSignIn: () => void;
 }
@@ -47,17 +50,17 @@ const SERVICES = [
   {
     title: 'Recovery & Collection Operations',
     text: 'Track bank and MNC files, agents, collections and reports in one clear workspace.',
-    img: '/images/team.jpg',
+    img: asset('images/team.jpg'),
   },
   {
     title: 'Live Field Tracking',
     text: 'See agent locations, device sessions and visit updates across your team as work happens.',
-    img: '/images/hero-3.jpg',
+    img: asset('images/hero-3.jpg'),
   },
   {
     title: 'Plan & Access Control',
     text: 'Give every company clear roles, expiry dates and automatic lock rules you can trust.',
-    img: '/images/challenge.jpg',
+    img: asset('images/challenge.jpg'),
   },
 ];
 
@@ -85,12 +88,12 @@ const TESTIMONIALS = [
   {
     quote: 'RecoveryCORE keeps our files, agents and collections in one place. We can see every plan and expiry date without a spreadsheet.',
     by: 'Head of Collections, Bank',
-    img: '/images/hero-1.jpg',
+    img: asset('images/hero-1.jpg'),
   },
   {
     quote: 'The role system is clear. Company owners, managers and agents see only what they need, and the workspace locks on time.',
     by: 'Operations Lead, Recovery Agency',
-    img: '/images/challenge.jpg',
+    img: asset('images/challenge.jpg'),
   },
 ];
 
@@ -516,21 +519,21 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
               aria-hidden={copy === 1}
             >
               <div data-scroll-zoom className="h-full w-[165px] flex-shrink-0 overflow-hidden rounded-t-full sm:w-[310px] lg:w-[330px]">
-                <img src="/images/hero-1.jpg" alt="Recovery team member with phone" className="h-full w-full object-cover object-top" />
+                <img src={asset('images/hero-1.jpg')} alt="Recovery team member with phone" className="h-full w-full object-cover object-top" />
               </div>
               <div data-scroll-zoom className="aspect-square h-full flex-shrink-0 overflow-hidden rounded-full">
-                <img src="/images/hero-2.jpg" alt="Recovery team member at laptop" className="h-full w-full object-cover" />
+                <img src={asset('images/hero-2.jpg')} alt="Recovery team member at laptop" className="h-full w-full object-cover" />
               </div>
               <div data-scroll-zoom className="h-full w-[175px] flex-shrink-0 overflow-hidden rounded-t-full sm:w-[320px] lg:w-[350px]">
-                <img src="/images/hero-3.jpg" alt="Recovery team member with tablet" className="h-full w-full object-cover object-top" />
+                <img src={asset('images/hero-3.jpg')} alt="Recovery team member with tablet" className="h-full w-full object-cover object-top" />
               </div>
               <div className="h-full w-[55px] flex-shrink-0 bg-[#ff5a36] sm:w-[105px] lg:w-[115px]" />
               <div data-scroll-zoom className="h-full w-[220px] flex-shrink-0 overflow-hidden rounded-t-full sm:w-[410px] lg:w-[460px]">
-                <img src="/images/team.jpg" alt="Recovery team meeting" className="h-full w-full object-cover" />
+                <img src={asset('images/team.jpg')} alt="Recovery team meeting" className="h-full w-full object-cover" />
               </div>
               <div className="h-full w-[105px] flex-shrink-0 rounded-r-full bg-[#8bd3c7] sm:w-[210px] lg:w-[230px]" />
               <div data-scroll-zoom className="aspect-square h-full flex-shrink-0 overflow-hidden rounded-full">
-                <img src="/images/challenge.jpg" alt="Recovery team professional" className="h-full w-full object-cover" />
+                <img src={asset('images/challenge.jpg')} alt="Recovery team professional" className="h-full w-full object-cover" />
               </div>
             </div>
           ))}
@@ -625,7 +628,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
           <div className="relative mx-auto w-full max-w-[520px] px-3 pt-8">
             <div data-scroll-zoom className="aspect-[4/5] overflow-hidden rounded-[26px]">
               <img
-                src="/images/challenge.jpg"
+                src={asset('images/challenge.jpg')}
                 alt="Professional working at a laptop"
                 className="h-full w-full object-cover"
               />
@@ -678,7 +681,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
       {/* Two image statements — pinned scroll story */}
       <section ref={statementsRef} className="relative h-[230vh]">
         <div data-scroll-zoom className="sticky top-0 h-screen overflow-hidden">
-          <img src="/images/team.jpg" alt="" className="h-full w-full object-cover" />
+          <img src={asset('images/team.jpg')} alt="" className="h-full w-full object-cover" />
           <div className="absolute inset-0 bg-black/35" />
 
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5 sm:px-8">
@@ -833,12 +836,12 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
         <div className="mt-12 grid gap-8 md:grid-cols-2">
           {[
             {
-              img: '/images/team.jpg',
+              img: asset('images/team.jpg'),
               tag: 'Recovery Ops',
               title: 'One Workspace for Files, Agents and Collections',
             },
             {
-              img: '/images/handshake.jpg',
+              img: asset('images/handshake.jpg'),
               tag: 'Plan Control',
               title: 'Automatic Expiry Lock for Every Company',
             },
@@ -960,7 +963,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
           <div className="absolute bottom-0 left-[-100px] h-[300px] w-[300px] rounded-full bg-[#8bd3c7] sm:left-[-60px] sm:h-[360px] sm:w-[360px]" />
           <div className="absolute bottom-0 left-[-100px] h-[300px] w-[300px] rounded-bl-full bg-[#2a2a2a] sm:left-[-60px] sm:h-[360px] sm:w-[360px]" />
           <div data-scroll-zoom className="relative z-10 h-[250px] w-[86vw] max-w-[600px] overflow-hidden rounded-full border-[10px] border-black sm:h-[310px]">
-            <img src="/images/handshake.jpg" alt="Business partnership handshake" className="h-full w-full object-cover" />
+            <img src={asset('images/handshake.jpg')} alt="Business partnership handshake" className="h-full w-full object-cover" />
           </div>
           <div className="absolute right-[-30px] top-0 h-[200px] w-[300px] rounded-b-full bg-[#4059ff] sm:right-[8%] sm:h-[240px] sm:w-[360px]" />
           <div className="absolute bottom-0 right-[8%] h-[120px] w-[300px] rounded-t-full bg-[#ffd57e] sm:h-[150px] sm:w-[360px]" />
