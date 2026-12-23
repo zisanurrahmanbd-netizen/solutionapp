@@ -64,6 +64,17 @@ export const App: React.FC = () => {
     try { return window.location.hash === '#login' ? 'login' : 'home'; } catch (_) { return 'home'; }
   });
 
+  // Keep the URL hash in sync with the public screen. Changing the language
+  // remounts the app, and the remount reads the hash to pick the screen.
+  const showPublicView = (view: 'home' | 'login') => {
+    setPublicView(view);
+    try {
+      const base = window.location.pathname + window.location.search;
+      window.history.replaceState(null, '', view === 'login' ? `${base}#login` : base);
+    } catch (_) {}
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
   // ── 24/7 Agent Tracking: background GPS pinger ─────────────────────────
   useEffect(() => {
     if (!user) return;
@@ -73,7 +84,7 @@ export const App: React.FC = () => {
 
   // When the plan expires, the app locks and returns to the sign-in screen.
   useEffect(() => {
-    const onSubscriptionExpired = () => setPublicView('login');
+    const onSubscriptionExpired = () => showPublicView('login');
     window.addEventListener('subscription_expired', onSubscriptionExpired);
     return () => window.removeEventListener('subscription_expired', onSubscriptionExpired);
   }, []);
@@ -89,8 +100,8 @@ export const App: React.FC = () => {
 
   if (!user) {
     return publicView === 'login'
-      ? <Login onShowPlans={() => { setPublicView('home'); window.scrollTo({ top: 0, behavior: 'auto' }); }} />
-      : <PublicSite onSignIn={() => { setPublicView('login'); window.scrollTo({ top: 0, behavior: 'auto' }); }} />;
+      ? <Login onShowPlans={() => showPublicView('home')} />
+      : <PublicSite onSignIn={() => showPublicView('login')} />;
   }
 
   const handleSelectCase = (id: number) => {
