@@ -303,6 +303,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
   const { branding } = useBranding();
   const [checkoutPlan, setCheckoutPlan] = useState<Plan | null>(null);
   const [serviceSlug, setServiceSlug] = useState<string | null>(() => readSlugFromHash());
+  const [servicesMenuOpen, setServicesMenuOpen] = useState(false);
   const [showHeader, setShowHeader] = useState(true);
   const [cursorDotOn, setCursorDotOn] = useState(false);
   const lastScrollY = useRef(0);
@@ -328,6 +329,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
   }, []);
 
   const openService = (slug: string) => {
+    setServicesMenuOpen(false);
     window.history.pushState(null, '', `#service/${slug}`);
     setServiceSlug(slug);
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -697,7 +699,8 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
       <header className={`fixed inset-x-0 top-0 z-50 px-4 pt-4 transition-all duration-300 ease-out sm:px-6 sm:pt-5 ${
         showHeader ? 'translate-y-0 opacity-100' : '-translate-y-[130%] opacity-0 pointer-events-none'
       }`}>
-        <div className="mx-auto flex h-[66px] max-w-[1240px] items-center justify-between gap-3 rounded-full border-2 border-black bg-white pl-5 pr-2 sm:h-[74px] sm:pl-7 sm:pr-3">
+        <div className="relative mx-auto max-w-[1240px]" onMouseLeave={() => setServicesMenuOpen(false)}>
+        <div className="flex h-[66px] items-center justify-between gap-3 rounded-full border-2 border-black bg-white pl-5 pr-2 sm:h-[74px] sm:pl-7 sm:pr-3">
           <a href="#top" className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-black text-white">
               {branding.customLogoUrl ? (
@@ -715,10 +718,17 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
           </a>
 
           <nav className="hidden items-center gap-7 text-[15px] font-medium text-black/85 lg:flex xl:gap-10">
-            <button type="button" onClick={() => scrollTo('services')} className="transition hover:text-black">Services</button>
-            <button type="button" onClick={() => scrollTo('about')} className="transition hover:text-black">About Us</button>
-            <button type="button" onClick={() => scrollTo('pricing')} className="transition hover:text-black">Pricing</button>
-            <button type="button" onClick={() => scrollTo('cases')} className="transition hover:text-black">Case Studies</button>
+            <button
+              type="button"
+              onMouseEnter={() => setServicesMenuOpen(true)}
+              onClick={() => { setServicesMenuOpen(false); scrollTo('services'); }}
+              className="transition hover:text-black"
+            >
+              Services
+            </button>
+            <button type="button" onMouseEnter={() => setServicesMenuOpen(false)} onClick={() => scrollTo('about')} className="transition hover:text-black">About Us</button>
+            <button type="button" onMouseEnter={() => setServicesMenuOpen(false)} onClick={() => scrollTo('pricing')} className="transition hover:text-black">Pricing</button>
+            <button type="button" onMouseEnter={() => setServicesMenuOpen(false)} onClick={() => scrollTo('cases')} className="transition hover:text-black">Case Studies</button>
           </nav>
 
           <div className="flex flex-shrink-0 items-center gap-2">
@@ -733,6 +743,37 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
               Let&apos;s Talk
             </button>
           </div>
+        </div>
+
+          {servicesMenuOpen && (
+            <div className="absolute inset-x-0 top-full z-50 hidden pt-2 lg:block">
+              <div className="rounded-[26px] bg-white p-3 shadow-[0_24px_60px_rgba(0,0,0,0.18)]">
+                <div className="grid grid-cols-3 gap-3">
+                  {SERVICES.map((service) => (
+                    <button
+                      key={service.slug}
+                      type="button"
+                      onClick={() => openService(service.slug)}
+                      className="group relative block aspect-[4/3] w-full overflow-hidden rounded-[18px] bg-black text-left"
+                    >
+                      <img
+                        src={service.heroImg}
+                        alt={service.title}
+                        className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                      />
+                      <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+                      <span className="absolute inset-x-4 bottom-4 flex items-center justify-between gap-3">
+                        <span className="text-lg font-semibold leading-tight text-white xl:text-[21px]">{service.title}</span>
+                        <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-black text-white transition group-hover:bg-white group-hover:text-black">
+                          <ArrowUpRight className="h-4 w-4" />
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </header>
 
