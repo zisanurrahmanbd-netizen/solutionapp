@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowUpRight,
   Check,
   Plus,
@@ -46,21 +47,84 @@ const APPROACH = [
   },
 ];
 
-const SERVICES = [
+type ServiceItem = {
+  slug: string;
+  title: string;
+  text: string;
+  img: string;
+  heroImg: string;
+  strategyImg: string;
+  capabilitiesIntro: string;
+  capabilities: [string, string][];
+  solution: string;
+  quote: string;
+  strategyTitle: string;
+  strategyText: string;
+};
+
+const SERVICES: ServiceItem[] = [
   {
+    slug: 'recovery-collection-operations',
     title: 'Recovery & Collection Operations',
     text: 'Track bank and MNC files, agents, collections and reports in one clear workspace.',
     img: asset('images/team.jpg'),
+    heroImg: asset('images/team.jpg'),
+    strategyImg: asset('images/challenge.jpg'),
+    capabilitiesIntro:
+      'We help banks, NBFIs and recovery agencies run every file, agent and collection from one clear workspace. Our team combines field experience with simple digital tools, so your staff spend less time on paper and more time on recovery.',
+    capabilities: [
+      ['Case Tracking', 'See every file, its stage and the next action in one place.'],
+      ['Agent Assignment', 'Give each case to the right agent and follow the visit.'],
+      ['Collection Reports', 'Get daily totals, expiry alerts and clear summaries for management.'],
+    ],
+    solution:
+      'Every agency works in its own way. That is why we set up your workflow, your roles and your reports with you. From the first upload to the final report, your data stays in one place and every user sees only what their role allows.',
+    quote: 'Good recovery work starts with clear records, not with more phone calls.',
+    strategyTitle: 'A Strategy That Delivers',
+    strategyText:
+      'Our approach blends field discipline, clear process and live data. We help your team focus on the right cases at the right time. The result is faster follow-up, better collections and reports you can trust.',
   },
   {
+    slug: 'live-field-tracking',
     title: 'Live Field Tracking',
     text: 'See agent locations, device sessions and visit updates across your team as work happens.',
     img: asset('images/hero-3.jpg'),
+    heroImg: asset('images/hero-3.jpg'),
+    strategyImg: asset('images/hero-1.jpg'),
+    capabilitiesIntro:
+      'Field work should not be a black box. Our live tracking shows where your agents are, which cases they visit and when they check in. Managers can support the field team in real time and answer client questions with facts.',
+    capabilities: [
+      ['Live Location', 'See agent positions on a map during working hours.'],
+      ['Visit Check-ins', 'Log each visit with time, place and a short note.'],
+      ['Device Sessions', 'Know which device is active and stop account sharing.'],
+    ],
+    solution:
+      'We connect the field to the office in one simple flow. Agents use their phones to check in, and managers see the full picture on one screen. No extra hardware is needed, and every record is saved for audit.',
+    quote: 'You cannot manage what you cannot see. Live data turns field work into a clear plan.',
+    strategyTitle: 'Visibility That Builds Trust',
+    strategyText:
+      'With clear location data and visit records, your clients get honest updates and your team gets fair credit for its work. We tune the tracking rules to your policy, so privacy and control stay in your hands.',
   },
   {
+    slug: 'plan-access-control',
     title: 'Plan & Access Control',
     text: 'Give every company clear roles, expiry dates and automatic lock rules you can trust.',
     img: asset('images/challenge.jpg'),
+    heroImg: asset('images/challenge.jpg'),
+    strategyImg: asset('images/handshake.jpg'),
+    capabilitiesIntro:
+      'Each company on the platform gets its own space, roles and plan. You decide who can see files, assign work or view reports. Our plan rules check the date and time and lock the workspace when a plan ends.',
+    capabilities: [
+      ['Three Roles', 'Company Owner, Manager and Agent, each with clear rights.'],
+      ['Plan Limits', 'Set the modules and limits for each company plan.'],
+      ['Auto Expiry', 'Lock the workspace on the expiry date and time, without manual work.'],
+    ],
+    solution:
+      'We remove the guesswork from access. The admin sets the plan, the owner manages the team, and the system enforces the rules on the server. No one can change their own access from the browser.',
+    quote: 'Clear rules protect your data and keep every team member on the right page.',
+    strategyTitle: 'Control Without Extra Work',
+    strategyText:
+      'Our access model is simple to run and hard to break. You add a company in minutes, assign users, and the platform handles expiry, renewals and role limits. Your team stays focused on recovery, not on admin.',
   },
 ];
 
@@ -107,10 +171,138 @@ const Tag: React.FC<{ children: React.ReactNode; light?: boolean }> = ({ childre
   </span>
 );
 
+const readServiceFromHash = (): ServiceItem | null => {
+  const match = window.location.hash.match(/^#service\/(.+)$/);
+  if (!match) return null;
+  const slug = decodeURIComponent(match[1]);
+  return SERVICES.find((service) => service.slug === slug) || null;
+};
+
+const readSlugFromHash = (): string | null => {
+  try {
+    return readServiceFromHash()?.slug ?? null;
+  } catch (_) {
+    return null;
+  }
+};
+
+interface ServiceDetailProps {
+  service: ServiceItem;
+  others: ServiceItem[];
+  onBack: () => void;
+  onOpen: (slug: string) => void;
+  onTalk: () => void;
+}
+
+const ServiceDetail: React.FC<ServiceDetailProps> = ({ service, others, onBack, onOpen, onTalk }) => (
+  <main>
+    <section className="mx-auto max-w-[1200px] px-5 pb-10 pt-4 sm:px-8 sm:pt-8">
+      <button
+        type="button"
+        onClick={onBack}
+        className="inline-flex items-center gap-2 text-sm font-semibold text-black/70 transition hover:text-black"
+      >
+        <ArrowLeft className="h-4 w-4" /> All Services
+      </button>
+      <div className="mx-auto mt-6 max-w-[900px] text-center">
+        <Tag>Our Service</Tag>
+        <h1 className="mt-4 text-[38px] font-medium leading-[1.02] tracking-[-0.05em] sm:text-[56px] lg:text-[64px]">
+          {service.title}
+        </h1>
+        <p className="mx-auto mt-5 max-w-[640px] text-[15px] leading-7 text-black/75 sm:text-[17px]">{service.text}</p>
+      </div>
+      <div data-scroll-zoom className="mt-10 aspect-[4/3] overflow-hidden rounded-[26px] sm:aspect-[21/9]">
+        <img src={service.heroImg} alt={service.title} className="h-full w-full object-cover" />
+      </div>
+    </section>
+
+    <section className="mx-auto max-w-[1200px] px-5 pb-20 sm:px-8 sm:pb-28">
+      <div className="grid gap-10 lg:grid-cols-[1fr_380px] lg:gap-16">
+        <div>
+          <h2 className="text-[32px] font-medium leading-[1.05] tracking-[-0.045em] sm:text-[44px] lg:text-[52px]">Our Capabilities</h2>
+          <p className="mt-5 max-w-[680px] text-[15px] leading-7 text-black/75">{service.capabilitiesIntro}</p>
+          <ul className="mt-5 list-disc space-y-2.5 pl-5 text-[15px] leading-7 text-black/80 marker:text-black">
+            {service.capabilities.map(([name, detail]) => (
+              <li key={name}>
+                <b className="font-semibold">{name}</b> – {detail}
+              </li>
+            ))}
+          </ul>
+
+          <h2 className="mt-14 text-[32px] font-medium leading-[1.05] tracking-[-0.045em] sm:text-[44px] lg:text-[52px]">The Solution</h2>
+          <p className="mt-5 max-w-[680px] text-[15px] leading-7 text-black/75">{service.solution}</p>
+          <blockquote className="mt-8 rounded-[14px] bg-[#9c9c9c] px-6 py-6 text-[17px] font-medium leading-7 tracking-[-0.02em] text-[#111] sm:px-8 sm:text-[19px]">
+            “{service.quote}”
+          </blockquote>
+
+          <div data-scroll-zoom className="mt-12 aspect-[4/3] overflow-hidden rounded-[22px]">
+            <img src={service.strategyImg} alt={service.strategyTitle} className="h-full w-full object-cover" />
+          </div>
+          <h2 className="mt-8 text-[32px] font-medium leading-[1.05] tracking-[-0.045em] sm:text-[44px] lg:text-[52px]">{service.strategyTitle}</h2>
+          <p className="mt-5 max-w-[680px] text-[15px] leading-7 text-black/75">{service.strategyText}</p>
+        </div>
+
+        <aside className="lg:sticky lg:top-28 lg:self-start">
+          <div className="relative overflow-hidden rounded-[24px] bg-[#9c9c9c] p-8 text-[#111]">
+            <h3 className="max-w-[250px] text-[28px] font-medium leading-[1.08] tracking-[-0.04em] sm:text-[32px]">
+              Transform Your Business Today
+            </h3>
+            <p className="mt-4 max-w-[280px] text-sm leading-6 text-black/75 sm:text-[15px]">
+              Partner with us to achieve your business goals and unlock your full potential. Start your journey toward
+              success today!
+            </p>
+            <button
+              type="button"
+              onClick={onTalk}
+              className="mt-6 rounded-full bg-black px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-[#222]"
+            >
+              Let&apos;s Talk
+            </button>
+            <div className="pointer-events-none relative mt-10 h-[250px]">
+              <div className="absolute left-1/2 top-0 h-[130px] w-[220px] -translate-x-1/2 rounded-t-full bg-[#2a2a2a]" />
+              <div className="absolute bottom-0 left-1/2 h-[130px] w-[220px] -translate-x-1/2 rounded-t-full bg-[#ff5a36]" />
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section className="mx-auto max-w-[1200px] px-5 pb-20 sm:px-8 sm:pb-28">
+      <h2 className="text-center text-[38px] font-medium leading-[1.02] tracking-[-0.05em] sm:text-[56px] lg:text-[64px]">
+        Check Other Services
+      </h2>
+      <div className="mt-10 grid gap-6 md:grid-cols-2">
+        {others.map((other) => (
+          <button
+            key={other.slug}
+            type="button"
+            onClick={() => onOpen(other.slug)}
+            data-scroll-zoom
+            className="group relative block aspect-[16/11] w-full overflow-hidden rounded-[22px] bg-black text-left"
+          >
+            <img src={other.img} alt={other.title} className="absolute inset-0 h-full w-full object-cover" />
+            <span className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/10 to-black/85" />
+            <span className="relative flex h-full flex-col justify-between p-6 sm:p-7">
+              <span className="flex items-start justify-between gap-3">
+                <span className="text-xl font-semibold leading-tight text-white sm:text-[22px]">{other.title}</span>
+                <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-sm transition group-hover:bg-white group-hover:text-black">
+                  <Plus className="h-5 w-5" />
+                </span>
+              </span>
+              <span className="max-w-[340px] text-sm leading-6 text-white/90 sm:text-[15px]">{other.text}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  </main>
+);
+
 export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
   const { showToast } = useToast();
   const { branding } = useBranding();
   const [checkoutPlan, setCheckoutPlan] = useState<Plan | null>(null);
+  const [serviceSlug, setServiceSlug] = useState<string | null>(() => readSlugFromHash());
   const [showHeader, setShowHeader] = useState(true);
   const [cursorDotOn, setCursorDotOn] = useState(false);
   const lastScrollY = useRef(0);
@@ -119,6 +311,39 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
   const statementsRef = useRef<HTMLElement>(null);
   const statementOneRef = useRef<HTMLDivElement>(null);
   const statementTwoRef = useRef<HTMLDivElement>(null);
+  const activeService = serviceSlug ? SERVICES.find((service) => service.slug === serviceSlug) || null : null;
+
+  // Service page follows the URL hash, so browser Back returns to the landing page.
+  useEffect(() => {
+    const sync = () => {
+      setServiceSlug(readSlugFromHash());
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    };
+    window.addEventListener('popstate', sync);
+    window.addEventListener('hashchange', sync);
+    return () => {
+      window.removeEventListener('popstate', sync);
+      window.removeEventListener('hashchange', sync);
+    };
+  }, []);
+
+  const openService = (slug: string) => {
+    window.history.pushState(null, '', `#service/${slug}`);
+    setServiceSlug(slug);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const closeService = (thenScrollTo?: string) => {
+    window.history.pushState(null, '', `${window.location.pathname}${window.location.search}`);
+    setServiceSlug(null);
+    if (thenScrollTo) {
+      window.setTimeout(() => {
+        document.getElementById(thenScrollTo)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 80);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  };
 
   // Scroll zoom-out on every landing photo, with lag for a smooth feel.
   useLayoutEffect(() => {
@@ -240,7 +465,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
       window.removeEventListener('load', onResize);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, []);
+  }, [serviceSlug]);
 
   // Pinned story: the section holds still while statement 1 then statement 2 show up.
   useLayoutEffect(() => {
@@ -342,7 +567,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
       window.removeEventListener('load', onResize);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, []);
+  }, [serviceSlug]);
 
   // Approach cards slide up into place, one after the other, as they scroll into view.
   useEffect(() => {
@@ -371,7 +596,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
     );
     targets.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, []);
+  }, [serviceSlug]);
 
   // Black dot cursor that follows the pointer on the landing page.
   useEffect(() => {
@@ -453,6 +678,10 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
   };
 
   const scrollTo = (id: string) => {
+    if (activeService) {
+      closeService(id);
+      return;
+    }
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -509,6 +738,16 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
 
       <div id="top" />
 
+      {activeService ? (
+        <ServiceDetail
+          service={activeService}
+          others={SERVICES.filter((service) => service.slug !== activeService.slug)}
+          onBack={() => closeService()}
+          onOpen={openService}
+          onTalk={() => scrollTo('pricing')}
+        />
+      ) : (
+      <>
       {/* Hero image band — continuous right-to-left loop */}
       <section className="relative mt-5 h-[250px] overflow-hidden sm:mt-7 sm:h-[430px] lg:h-[460px]" aria-label="Recovery team photo gallery">
         <div className="hero-marquee flex h-full w-max items-end">
@@ -657,23 +896,30 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
 
         <div className="mt-12 grid gap-6 md:grid-cols-3">
           {SERVICES.map((service) => (
-            <article key={service.title} data-scroll-zoom className="group relative aspect-[4/5] overflow-hidden rounded-[22px] bg-black">
+            <button
+              key={service.slug}
+              type="button"
+              onClick={() => openService(service.slug)}
+              data-scroll-zoom
+              aria-label={`Open ${service.title}`}
+              className="group relative block aspect-[4/5] w-full overflow-hidden rounded-[22px] bg-black text-left"
+            >
               <img
                 src={service.img}
                 alt={service.title}
                 className="absolute inset-0 h-full w-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/10 to-black/85" />
-              <div className="relative flex h-full flex-col justify-between p-6 sm:p-7">
-                <div className="flex items-start justify-between gap-3">
-                  <h3 className="max-w-[220px] text-xl font-semibold leading-tight text-white sm:text-[22px]">{service.title}</h3>
+              <span className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/10 to-black/85" />
+              <span className="relative flex h-full flex-col justify-between p-6 sm:p-7">
+                <span className="flex items-start justify-between gap-3">
+                  <span className="max-w-[220px] text-xl font-semibold leading-tight text-white sm:text-[22px]">{service.title}</span>
                   <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-sm transition group-hover:bg-white group-hover:text-black">
                     <Plus className="h-5 w-5" />
                   </span>
-                </div>
-                <p className="max-w-[250px] text-sm leading-6 text-white/90 sm:text-[15px]">{service.text}</p>
-              </div>
-            </article>
+                </span>
+                <span className="block max-w-[250px] text-sm leading-6 text-white/90 sm:text-[15px]">{service.text}</span>
+              </span>
+            </button>
           ))}
         </div>
       </section>
@@ -933,6 +1179,8 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
           code. Supabase rules check the code and enforce the expiry date and time using server time.
         </p>
       </section>
+      </>
+      )}
 
       {/* Final CTA */}
       <section className="overflow-hidden bg-black py-20 text-white sm:py-24">
