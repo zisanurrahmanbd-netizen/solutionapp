@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Check,
+  ChevronDown,
   Handshake,
   Plus,
   Puzzle,
@@ -131,6 +132,124 @@ const SERVICES: ServiceItem[] = [
       'Our access model is simple to run and hard to break. You add a company in minutes, assign users, and the platform handles expiry, renewals and role limits. Your team stays focused on recovery, not on admin.',
   },
 ];
+
+type CaseItem = {
+  slug: string;
+  tag: string;
+  title: string;
+  intro: string;
+  img: string;
+  detailImg: string;
+  client: string;
+  duration: string;
+  solution: string;
+  challengeIntro: string;
+  challenges: string[];
+  intervention: string;
+  quote: string;
+  results: string;
+};
+
+const CASES: CaseItem[] = [
+  {
+    slug: 'healthcare-platform-rebuild',
+    tag: 'Healthcare',
+    title: "Making an Impact: Transforming a Healthcare Platform's Rebuild",
+    intro: 'A healthcare finance team moved every unpaid file, agent visit and daily report into one clear workspace.',
+    img: asset('images/case-healthcare.jpg'),
+    detailImg: asset('images/about-meeting.jpg'),
+    client: 'CareFirst Finance',
+    duration: '6 Months',
+    solution: 'Built one workspace for files, agents and daily collection reports.',
+    challengeIntro: 'The team handled a growing set of unpaid bills across many spreadsheets. Their main problems were:',
+    challenges: [
+      'Files sat in many places, so follow-ups came late.',
+      'Managers had no clear view of field visits.',
+      'Monthly reports took days to prepare by hand.',
+      'Any staff member could open private records.',
+      'These problems needed one clear process, not more paper.',
+    ],
+    intervention:
+      'We studied the current workflow and grouped cases by age and value. Then we moved every file into one secure workspace. Managers now assign cases, follow each visit and close items on the same day.',
+    quote: 'A clear record turns a missed payment into a plan that works for both sides.',
+    results:
+      'Follow-ups happen on time and the team closes cases faster. Management receives daily reports from one source. Role-based access keeps each record private, and every action is saved for audit.',
+  },
+  {
+    slug: 'tech-startup-conversions',
+    tag: 'Startup',
+    title: "Optimizing Conversions: A Tech Startup's Leap",
+    intro: 'A fast-growing startup gained clear plan limits, user roles and renewal alerts in one simple setup.',
+    img: asset('images/case-startup.jpg'),
+    detailImg: asset('images/service-recovery.jpg'),
+    client: 'Nexa Tech Ltd',
+    duration: '3 Months',
+    solution: 'Set plan limits, roles and renewal alerts for every user account.',
+    challengeIntro: 'The startup added new clients each week, but its admin team lost track of accounts and access. Their main problems were:',
+    challenges: [
+      'No clear record of each client plan and expiry date.',
+      'New users received too many rights by default.',
+      'Renewal talks started late, after a plan had already ended.',
+      'Reports for leaders came from many files and guesses.',
+      'The team needed a simple system that could grow with them.',
+    ],
+    intervention:
+      'We set the plan limits for each client, assigned roles to every user and turned on automatic expiry. Monthly reports now come from one place, and the admin team knows the state of every account.',
+    quote: 'Good growth needs good control. Clear plans help a small team serve more clients with less risk.',
+    results:
+      'The support team answers billing questions in minutes. No account runs past its expiry date without a clear status, and the startup now onboards a new client in one day.',
+  },
+  {
+    slug: 'nonprofit-digital-growth',
+    tag: 'Nonprofit',
+    title: "Scaling Success: A Nonprofit's Digital Growth",
+    intro: "Created tailored strategies, boosting engagement and expanding the nonprofit's digital outreach.",
+    img: asset('images/case-nonprofit.jpg'),
+    detailImg: asset('images/team.jpg'),
+    client: 'HopeReach Foundation',
+    duration: '4 Months',
+    solution: 'Developed outreach strategies, improved engagement, and revamped the website design.',
+    challengeIntro: 'The client faced significant obstacles in achieving their goals, including:',
+    challenges: [
+      'Ineffective communication channels leading to low customer engagement.',
+      'Outdated processes and tools that slowed down operational efficiency.',
+      'A lack of clear direction and strategy to address market demands.',
+      'Limited resources and expertise to implement impactful changes.',
+      'These challenges required a thorough, innovative approach to identify and address core issues effectively.',
+    ],
+    intervention:
+      "We conducted an in-depth analysis of the client's needs and found the critical areas for improvement. We designed tailored strategies to address the main pain points, using data analytics, audience targeting and workflow optimization.",
+    quote: "Effective marketing is not just about reaching people—it's about connecting with them in meaningful ways.",
+    results:
+      'The new strategies gave clear results: more monthly donors, higher event turnout and a website that tells the story in a simple way. These results strengthened the foundation in its field and opened the door to new programs.',
+  },
+  {
+    slug: 'real-estate-website-revamp',
+    tag: 'Real Estate',
+    title: 'Innovating Spaces: Real Estate Website Revamp',
+    intro: 'A property firm brought agent visits, customer follow-up and sales reports into one shared system.',
+    img: asset('images/case-realestate.jpg'),
+    detailImg: asset('images/handshake.jpg'),
+    client: 'Harbor Realty Group',
+    duration: '5 Months',
+    solution: 'Moved agent visits, customer follow-up and sales reports into one workspace.',
+    challengeIntro: 'The firm sold more homes each year, but its after-sales follow-up fell behind. Their main problems were:',
+    challenges: [
+      'Customer details stayed in the notebooks of each agent.',
+      'Leaders could not see which visits were made or missed.',
+      'Payment follow-ups started late and without a clear owner.',
+      'New agents took weeks to learn the old process.',
+      'The firm needed one clear process that every branch could use.',
+    ],
+    intervention:
+      'We mapped the sales and follow-up steps with the branch team. All customer records moved to one workspace with clear owners, dates and alerts. Managers can check every visit and report in one place.',
+    quote: 'A strong brand is built when every promise is kept, not only when the sale is made.',
+    results:
+      'Follow-up calls now go out on time and each customer record has one clear owner. Leaders see reports for every branch on one screen. New agents learn the process in days, not weeks.',
+  },
+];
+
+const CASE_SPANS = ['md:col-span-7', 'md:col-span-5', 'md:col-span-5', 'md:col-span-7'];
 
 const INDUSTRIES = [
   { label: 'Banks & NBFIs', cls: 'bg-[#4059ff] text-white' },
@@ -294,6 +413,175 @@ const ServiceDetail: React.FC<ServiceDetailProps> = ({ service, others, onBack, 
                 </span>
               </span>
               <span className="max-w-[340px] text-sm leading-6 text-white/90 sm:text-[15px]">{other.text}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  </main>
+);
+
+const readCaseFromHash = (): string | null => {
+  try {
+    const match = window.location.hash.match(/^#case\/(.+)$/);
+    if (!match) return null;
+    const slug = decodeURIComponent(match[1]);
+    return CASES.some((item) => item.slug === slug) ? slug : null;
+  } catch (_) {
+    return null;
+  }
+};
+
+const ShareIcon: React.FC<{ label: string }> = ({ label }) => {
+  if (label === 'Facebook') {
+    return (
+      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="currentColor" aria-hidden="true">
+        <path d="M13.5 22v-8h2.7l.4-3.1h-3.1V8.9c0-.9.25-1.5 1.55-1.5h1.65V4.6c-.3-.04-1.3-.13-2.45-.13-2.4 0-4.05 1.47-4.05 4.17v2.25H7.5V14h2.7v8h3.3Z" />
+      </svg>
+    );
+  }
+  if (label === 'Twitter') {
+    return (
+      <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="currentColor" aria-hidden="true">
+        <path d="M18.9 2H22l-7.1 8.1L23.3 22h-6.6l-5.2-6.8L5.6 22H2.5l7.6-8.7L1.5 2h6.8l4.7 6.2L18.9 2Zm-1.2 18h1.7L7.4 3.8H5.6L17.7 20Z" />
+      </svg>
+    );
+  }
+  if (label === 'LinkedIn') {
+    return (
+      <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="currentColor" aria-hidden="true">
+        <path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.45v6.29ZM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13ZM7.12 20.45H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0Z" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+};
+
+const SHARE_NAMES = ['Facebook', 'Twitter', 'LinkedIn', 'Instagram'];
+
+interface CaseDetailProps {
+  item: CaseItem;
+  others: CaseItem[];
+  onBack: () => void;
+  onOpen: (slug: string) => void;
+  onAll: () => void;
+}
+
+const CaseDetail: React.FC<CaseDetailProps> = ({ item, others, onBack, onOpen, onAll }) => (
+  <main>
+    <section className="mx-auto max-w-[1200px] px-5 pb-10 pt-4 sm:px-8 sm:pt-8">
+      <button
+        type="button"
+        onClick={onBack}
+        className="inline-flex items-center gap-2 text-sm font-semibold text-black/70 transition hover:text-black"
+      >
+        <ArrowLeft className="h-4 w-4" /> All Case Studies
+      </button>
+      <div className="mx-auto mt-6 max-w-[900px] text-center">
+        <Tag>{item.tag}</Tag>
+        <h1 className="mt-4 text-[38px] font-medium leading-[1.02] tracking-[-0.05em] sm:text-[56px] lg:text-[64px]">
+          {item.title}
+        </h1>
+        <p className="mx-auto mt-5 max-w-[640px] text-[15px] leading-7 text-black/75 sm:text-[17px]">{item.intro}</p>
+      </div>
+      <div className="mt-10 aspect-[16/10] overflow-hidden rounded-[26px] sm:aspect-[16/9]">
+        <img src={item.img} alt={item.title} className="h-full w-full object-cover" />
+      </div>
+    </section>
+
+    <section className="mx-auto max-w-[1200px] px-5 pb-20 sm:px-8 sm:pb-28">
+      <div className="grid gap-10 lg:grid-cols-[1fr_360px] lg:gap-16">
+        <div>
+          <h2 className="text-[32px] font-medium leading-[1.05] tracking-[-0.045em] sm:text-[44px] lg:text-[52px]">
+            Understanding the Challenge
+          </h2>
+          <p className="mt-5 max-w-[680px] text-[15px] leading-7 text-black/75">{item.challengeIntro}</p>
+          <ul className="mt-4 list-disc space-y-2.5 pl-5 text-[15px] leading-7 text-black/80 marker:text-black">
+            {item.challenges.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+
+          <h2 className="mt-14 text-[32px] font-medium leading-[1.05] tracking-[-0.045em] sm:text-[44px] lg:text-[52px]">
+            Our Strategic Intervention
+          </h2>
+          <p className="mt-5 max-w-[680px] text-[15px] leading-7 text-black/75">{item.intervention}</p>
+          <blockquote className="mt-8 rounded-[14px] bg-[#f8e3d0] px-6 py-6 text-[17px] font-semibold leading-7 tracking-[-0.02em] text-[#111] sm:px-8 sm:text-[19px]">
+            “{item.quote}”
+          </blockquote>
+
+          <div data-scroll-zoom className="mt-10 aspect-[4/3] overflow-hidden rounded-[22px]">
+            <img src={item.detailImg} alt={item.title} className="h-full w-full object-cover" />
+          </div>
+          <h2 className="mt-10 text-[32px] font-medium leading-[1.05] tracking-[-0.045em] sm:text-[44px] lg:text-[52px]">
+            Transformational Results
+          </h2>
+          <p className="mt-5 max-w-[680px] text-[15px] leading-7 text-black/75">{item.results}</p>
+        </div>
+
+        <aside className="lg:sticky lg:top-28 lg:self-start">
+          <div className="rounded-[24px] bg-[#f8e3d0] p-8 text-[#111]">
+            <h3 className="text-lg font-semibold tracking-[-0.02em]">Client&apos;s Name</h3>
+            <p className="mt-2 text-[15px] leading-6 text-black/70">{item.client}</p>
+            <h3 className="mt-8 text-lg font-semibold tracking-[-0.02em]">Duration</h3>
+            <p className="mt-2 text-[15px] leading-6 text-black/70">{item.duration}</p>
+            <h3 className="mt-8 text-lg font-semibold tracking-[-0.02em]">Solution</h3>
+            <p className="mt-2 text-[15px] leading-6 text-black/70">{item.solution}</p>
+            <h3 className="mt-8 text-lg font-semibold tracking-[-0.02em]">Share Case Study</h3>
+            <div className="mt-4 flex flex-wrap gap-2.5">
+              {SHARE_NAMES.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-label={`Share on ${name}`}
+                  title={`Share on ${name}`}
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-black transition hover:bg-black hover:text-white"
+                >
+                  <ShareIcon label={name} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section className="mx-auto max-w-[1200px] px-5 pb-20 sm:px-8 sm:pb-28">
+      <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+        <h2 className="text-[32px] font-medium leading-[1.05] tracking-[-0.045em] sm:text-[44px] lg:text-[50px]">
+          Other Case Study
+        </h2>
+        <button
+          type="button"
+          onClick={onAll}
+          className="w-fit rounded-full border border-black px-7 py-3 text-sm font-semibold text-black transition hover:bg-black hover:text-white"
+        >
+          Explore All
+        </button>
+      </div>
+      <div className="mt-8 grid gap-8 md:grid-cols-2">
+        {others.map((other) => (
+          <button
+            key={other.slug}
+            type="button"
+            onClick={() => onOpen(other.slug)}
+            aria-label={`Open case study: ${other.title}`}
+            className="group block text-left"
+          >
+            <span data-scroll-zoom className="block aspect-[16/10] overflow-hidden rounded-[22px] bg-black">
+              <img src={other.img} alt={other.title} className="h-full w-full object-cover" />
+            </span>
+            <span className="mt-5 block">
+              <Tag>{other.tag}</Tag>
+              <span className="mt-3 block max-w-[520px] text-[24px] font-medium leading-[1.15] tracking-[-0.035em] sm:text-[30px]">
+                {other.title}
+              </span>
             </span>
           </button>
         ))}
@@ -535,6 +823,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
   const { branding } = useBranding();
   const [checkoutPlan, setCheckoutPlan] = useState<Plan | null>(null);
   const [serviceSlug, setServiceSlug] = useState<string | null>(() => readSlugFromHash());
+  const [caseSlug, setCaseSlug] = useState<string | null>(() => readCaseFromHash());
   const [aboutOpen, setAboutOpen] = useState(() => readAboutFromHash());
   const [servicesMenuOpen, setServicesMenuOpen] = useState(false);
   const [showHeader, setShowHeader] = useState(true);
@@ -546,11 +835,13 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
   const statementOneRef = useRef<HTMLDivElement>(null);
   const statementTwoRef = useRef<HTMLDivElement>(null);
   const activeService = serviceSlug ? SERVICES.find((service) => service.slug === serviceSlug) || null : null;
+  const activeCase = caseSlug ? CASES.find((item) => item.slug === caseSlug) || null : null;
 
   // Service and About views follow the URL hash, so browser Back returns to the landing page.
   useEffect(() => {
     const sync = () => {
       setServiceSlug(readSlugFromHash());
+      setCaseSlug(readCaseFromHash());
       setAboutOpen(readAboutFromHash());
       window.scrollTo({ top: 0, behavior: 'auto' });
     };
@@ -564,15 +855,26 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
 
   const openService = (slug: string) => {
     setServicesMenuOpen(false);
+    setCaseSlug(null);
     setAboutOpen(false);
     window.history.pushState(null, '', `#service/${slug}`);
     setServiceSlug(slug);
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
+  const openCase = (slug: string) => {
+    setServicesMenuOpen(false);
+    setServiceSlug(null);
+    setAboutOpen(false);
+    window.history.pushState(null, '', `#case/${slug}`);
+    setCaseSlug(slug);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
   const openAbout = () => {
     setServicesMenuOpen(false);
     setServiceSlug(null);
+    setCaseSlug(null);
     setAboutOpen(true);
     window.history.pushState(null, '', '#about-us');
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -581,6 +883,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
   const closeService = (thenScrollTo?: string) => {
     window.history.pushState(null, '', `${window.location.pathname}${window.location.search}`);
     setServiceSlug(null);
+    setCaseSlug(null);
     setAboutOpen(false);
     if (thenScrollTo) {
       window.setTimeout(() => {
@@ -813,7 +1116,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
       window.removeEventListener('load', onResize);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [serviceSlug, aboutOpen]);
+  }, [serviceSlug, aboutOpen, caseSlug]);
 
   // Approach cards slide up into place, one after the other, as they scroll into view.
   useEffect(() => {
@@ -842,7 +1145,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
     );
     targets.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [serviceSlug, aboutOpen]);
+  }, [serviceSlug, aboutOpen, caseSlug]);
 
   // Black dot cursor that follows the pointer on the landing page.
   useEffect(() => {
@@ -924,7 +1227,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
   };
 
   const scrollTo = (id: string) => {
-    if (activeService || aboutOpen) {
+    if (activeService || activeCase || aboutOpen) {
       closeService(id);
       return;
     }
@@ -966,9 +1269,13 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
               type="button"
               onMouseEnter={() => setServicesMenuOpen(true)}
               onClick={() => { setServicesMenuOpen(false); scrollTo('services'); }}
-              className="transition hover:text-black"
+              className="inline-flex items-center gap-1 transition hover:text-black"
             >
               Services
+              <ChevronDown
+                className={`h-4 w-4 transition-transform duration-200 ${servicesMenuOpen ? 'rotate-180' : ''}`}
+                strokeWidth={2.4}
+              />
             </button>
             <button type="button" onMouseEnter={() => setServicesMenuOpen(false)} onClick={openAbout} className="transition hover:text-black">About Us</button>
             <button type="button" onMouseEnter={() => setServicesMenuOpen(false)} onClick={() => scrollTo('pricing')} className="transition hover:text-black">Pricing</button>
@@ -1030,6 +1337,14 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
           onBack={() => closeService()}
           onOpen={openService}
           onTalk={() => scrollTo('pricing')}
+        />
+      ) : activeCase ? (
+        <CaseDetail
+          item={activeCase}
+          others={CASES.filter((item) => item.slug !== activeCase.slug).slice(0, 2)}
+          onBack={() => closeService()}
+          onOpen={openCase}
+          onAll={() => closeService('cases')}
         />
       ) : aboutOpen ? (
         <AboutPage onBack={() => closeService()} onJoin={() => scrollTo('pricing')} />
@@ -1348,48 +1663,34 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
         </div>
       </section>
 
-      {/* Case studies */}
+            {/* Case studies */}
       <section id="cases" className="mx-auto max-w-[1200px] px-5 pb-20 sm:px-8 sm:pb-28">
-        <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
-          <div>
-            <Tag>Case Study</Tag>
-            <h2 className="mt-4 max-w-[660px] text-[38px] font-medium leading-[1.02] tracking-[-0.05em] sm:text-[56px] lg:text-[64px]">
-              Client Success Through Our Solutions
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => scrollTo('services')}
-            className="w-fit rounded-full border border-black px-8 py-3.5 text-sm font-semibold text-black transition hover:bg-black hover:text-white"
-          >
-            Explore All
-          </button>
+        <div className="text-center">
+          <Tag>Case Study</Tag>
+          <h2 className="mx-auto mt-4 max-w-[820px] text-[38px] font-medium leading-[1.02] tracking-[-0.05em] sm:text-[56px] lg:text-[64px]">
+            Our Solutions Drive Success for Clients
+          </h2>
         </div>
 
-        <div className="mt-12 grid gap-8 md:grid-cols-2">
-          {[
-            {
-              img: asset('images/team.jpg'),
-              tag: 'Recovery Ops',
-              title: 'One Workspace for Files, Agents and Collections',
-            },
-            {
-              img: asset('images/handshake.jpg'),
-              tag: 'Plan Control',
-              title: 'Automatic Expiry Lock for Every Company',
-            },
-          ].map((item) => (
-            <article key={item.title}>
-              <div data-scroll-zoom className="aspect-[4/3] overflow-hidden rounded-[22px]">
+        <div className="mt-12 grid gap-x-7 gap-y-10 md:grid-cols-12">
+          {CASES.map((item, index) => (
+            <button
+              key={item.slug}
+              type="button"
+              onClick={() => openCase(item.slug)}
+              aria-label={`Open case study: ${item.title}`}
+              className={`group block text-left ${CASE_SPANS[index] || 'md:col-span-6'}`}
+            >
+              <span data-scroll-zoom className="block h-[270px] overflow-hidden rounded-[22px] bg-black sm:h-[340px] lg:h-[400px]">
                 <img src={item.img} alt={item.title} className="h-full w-full object-cover" />
-              </div>
-              <div className="mt-5">
+              </span>
+              <span className="mt-5 block">
                 <Tag>{item.tag}</Tag>
-                <h3 className="mt-3 max-w-[500px] text-[24px] font-medium leading-[1.15] tracking-[-0.035em] sm:text-[30px]">
+                <span className="mt-3 block max-w-[560px] text-[24px] font-medium leading-[1.15] tracking-[-0.035em] group-hover:underline sm:text-[30px]">
                   {item.title}
-                </h3>
-              </div>
-            </article>
+                </span>
+              </span>
+            </button>
           ))}
         </div>
       </section>
