@@ -231,3 +231,9 @@ button, a, input, select, textarea {
   100% { background-color: transparent; }
 }
 .animate-row-flash { animation: rowFlash 1.2s ease-out; }
+
+@keyframes aboutStatement {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.about-statement { animation: aboutStatement 0.6s ease; }

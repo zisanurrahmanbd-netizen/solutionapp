@@ -3,8 +3,12 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Check,
+  Handshake,
   Plus,
+  Puzzle,
   Quote,
+  Rocket,
+  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useBranding } from '../context/BrandingContext';
@@ -298,11 +302,240 @@ const ServiceDetail: React.FC<ServiceDetailProps> = ({ service, others, onBack, 
   </main>
 );
 
+const ABOUT_STATEMENTS = [
+  'Expert advice to streamline operations and accelerate growth.',
+  "Tailored to your brand's needs & designed to enhance your business",
+];
+
+const ABOUT_VALUES = [
+  {
+    title: 'Reliability',
+    text: 'Count on us for dependable, consistent service, ensuring results that build trust at every step.',
+    color: '#ff5a36',
+    Icon: Handshake,
+  },
+  {
+    title: 'Innovation',
+    text: 'We craft forward-thinking solutions, keeping your business ahead of evolving challenges.',
+    color: '#8bd3c7',
+    Icon: Rocket,
+  },
+  {
+    title: 'Integrity',
+    text: 'We work with honesty and clear records. Every case and report follows the same fair rules.',
+    color: '#4059ff',
+    Icon: Puzzle,
+  },
+  {
+    title: 'Security',
+    text: 'Your data and user access stay protected by roles, plans and server-side checks.',
+    color: '#ffd57e',
+    Icon: ShieldCheck,
+  },
+];
+
+const ABOUT_TEAM = [
+  { name: 'Alex Turner', role: 'CEO & Founder', img: asset('images/hero-3.jpg') },
+  { name: 'Sophia Lee', role: 'Chief Marketing Officer', img: asset('images/hero-2.jpg') },
+  { name: 'Emma Clark', role: 'Head of Operations', img: asset('images/challenge.jpg') },
+  { name: 'John Miller', role: 'Lead Developer', img: asset('images/hero-1.jpg') },
+];
+
+const FlowerBadge: React.FC<{ color: string; children: React.ReactNode }> = ({ color, children }) => {
+  const petals = Array.from({ length: 16 }, (_, i) => {
+    const angle = (i / 16) * Math.PI * 2;
+    return { cx: 60 + Math.cos(angle) * 36, cy: 60 + Math.sin(angle) * 36 };
+  });
+  return (
+    <span className="relative inline-flex h-[112px] w-[112px] items-center justify-center sm:h-[130px] sm:w-[130px]">
+      <svg viewBox="0 0 120 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
+        <g fill={color}>
+          {petals.map((petal, i) => (
+            <circle key={i} cx={petal.cx} cy={petal.cy} r={17} />
+          ))}
+          <circle cx={60} cy={60} r={38} />
+        </g>
+      </svg>
+      <span className="relative text-white">{children}</span>
+    </span>
+  );
+};
+
+const readAboutFromHash = (): boolean => {
+  try {
+    return window.location.hash === '#about-us';
+  } catch (_) {
+    return false;
+  }
+};
+
+interface AboutPageProps {
+  onBack: () => void;
+  onJoin: () => void;
+}
+
+const AboutPage: React.FC<AboutPageProps> = ({ onBack, onJoin }) => {
+  const [statement, setStatement] = useState(0);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setStatement((value) => (value + 1) % ABOUT_STATEMENTS.length);
+    }, 4000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  return (
+    <main>
+      {/* About hero */}
+      <section className="mx-auto max-w-[1200px] px-5 pb-10 pt-4 sm:px-8 sm:pt-8">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-2 text-sm font-semibold text-black/70 transition hover:text-black"
+        >
+          <ArrowLeft className="h-4 w-4" /> Home
+        </button>
+        <div className="mt-6">
+          <Tag>About Us</Tag>
+          <h1 className="mt-4 max-w-[920px] text-[42px] font-medium leading-[0.98] tracking-[-0.055em] sm:text-[64px] lg:text-[82px]">
+            Everything We Do, Founded on Our Core Values
+          </h1>
+          <p className="mt-6 max-w-[640px] text-[15px] leading-7 text-black/75 sm:text-[17px]">
+            Discover our story, principles, and the fervor that prompts us to provide outstanding services for
+            companies akin to yours.
+          </p>
+        </div>
+
+        <div className="mt-10 grid gap-3 sm:grid-cols-[1.9fr_1fr] sm:gap-4">
+          <div data-scroll-zoom className="h-[240px] overflow-hidden rounded-[24px] sm:h-[420px]">
+            <img src={asset('images/team.jpg')} alt="Team working at desks" className="h-full w-full object-cover" />
+          </div>
+          <div data-scroll-zoom className="h-[240px] overflow-hidden rounded-[24px] sm:h-[420px]">
+            <img src={asset('images/service-recovery.jpg')} alt="Team members in the office" className="h-full w-full object-cover" />
+          </div>
+        </div>
+
+        <div className="mt-10 grid gap-5 sm:grid-cols-3">
+          {[
+            ['100%', 'Client Satisfaction'],
+            ['12+', 'Years in the Sector'],
+            ['24/7', 'Live Team Visibility'],
+          ].map(([big, small]) => (
+            <div key={big} className="rounded-[20px] bg-black px-6 py-10 text-center text-white">
+              <div className="text-[46px] font-medium leading-none tracking-[-0.05em] sm:text-[58px]">{big}</div>
+              <div className="mt-4 text-sm font-semibold sm:text-base">{small}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Our story */}
+      <section className="mx-auto max-w-[1200px] px-5 py-14 sm:px-8 sm:py-20">
+        <Tag>Our Story</Tag>
+        <h2 className="mt-4 max-w-[900px] text-[38px] font-medium leading-[1.02] tracking-[-0.05em] sm:text-[56px] lg:text-[64px]">
+          Story of Passion, Growth, and Dedication
+        </h2>
+        <div className="mt-8 grid gap-8 md:grid-cols-2 lg:gap-16">
+          <p className="text-[15px] leading-7 text-black/75">
+            Our journey started as a humble undertaking with colossal aspirations, evolving into a flourishing
+            establishment committed to fortifying businesses. From the outset, our mission centered around devising
+            insightful strategies that address actual challenges and facilitate our clients&apos; triumph. During our
+            progression, we&apos;ve welcomed innovation and remained unwavering in our principles.
+          </p>
+          <p className="text-[15px] leading-7 text-black/75">
+            We&apos;ve forged enduring partnerships that motivate us constantly. Our path is ignited by enthusiasm,
+            propelled by proficiency, and directed by the conviction that victory is a mutual accomplishment. In unison
+            with our clientele, we&apos;ve converted obstacles into possibilities, one endeavor at a time.
+          </p>
+        </div>
+        <blockquote className="mt-10 rounded-[14px] bg-[#9c9c9c] px-6 py-6 text-[20px] font-medium leading-[1.35] tracking-[-0.02em] text-[#111] sm:px-10 sm:py-8 sm:text-[28px]">
+          Impressive feats are erected on solid confidence, integrated teamwork, and the unyielding quest for
+          superiority which triggers advancement.
+        </blockquote>
+      </section>
+
+      {/* Statement banner */}
+      <section className="relative h-[300px] overflow-hidden sm:h-[440px]" aria-label="About our work">
+        <img
+          src={asset('images/about-meeting.jpg')}
+          alt="Team meeting with coffee and a tablet"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <div className="absolute inset-0 bg-black/40" />
+        <div className="relative mx-auto flex h-full max-w-[1200px] items-center justify-center px-5 text-center sm:px-8">
+          <p
+            key={statement}
+            className="about-statement max-w-[1040px] text-[28px] font-medium leading-[1.06] tracking-[-0.04em] text-white sm:text-[44px] lg:text-[55px]"
+          >
+            {ABOUT_STATEMENTS[statement]}
+          </p>
+        </div>
+      </section>
+
+      {/* Our mission */}
+      <section className="mx-auto max-w-[1200px] px-5 py-20 text-center sm:px-8 sm:py-28">
+        <Tag>Our Mission</Tag>
+        <h2 className="mx-auto mt-4 max-w-[860px] text-[38px] font-medium leading-[1.02] tracking-[-0.05em] sm:text-[56px] lg:text-[64px]">
+          Delivering Trust, Reliability, and Excellence
+        </h2>
+        <p className="mx-auto mt-6 max-w-[760px] text-[15px] leading-7 text-black/75">
+          Our mission is to provide tailored solutions with a focus on transparency, dependability, and client
+          satisfaction. We strive to build lasting relationships by prioritizing the unique needs of every business we
+          serve.
+        </p>
+        <div className="mt-14 grid gap-x-10 gap-y-14 sm:grid-cols-2">
+          {ABOUT_VALUES.map(({ title, text, color, Icon }) => (
+            <div key={title} className="flex flex-col items-center">
+              <FlowerBadge color={color}>
+                <Icon className="h-9 w-9 sm:h-10 sm:w-10" strokeWidth={1.8} />
+              </FlowerBadge>
+              <h3 className="mt-6 text-[24px] font-medium tracking-[-0.03em] sm:text-[28px]">{title}</h3>
+              <p className="mx-auto mt-3 max-w-[340px] text-sm leading-6 text-black/75 sm:text-[15px]">{text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Meet our team */}
+      <section className="mx-auto max-w-[1200px] px-5 pb-20 sm:px-8 sm:pb-28">
+        <div className="grid items-start gap-10 lg:grid-cols-[1fr_1.35fr] lg:gap-16">
+          <div>
+            <Tag>Meet Our Team</Tag>
+            <h2 className="mt-4 max-w-[380px] text-[38px] font-medium leading-[1.02] tracking-[-0.05em] sm:text-[56px] lg:text-[64px]">
+              Our Dedicated Team
+            </h2>
+            <button
+              type="button"
+              onClick={onJoin}
+              className="mt-8 rounded-full bg-black px-8 py-3.5 text-sm font-semibold text-white transition hover:bg-[#222]"
+            >
+              Join Us
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-4 sm:gap-6">
+            {ABOUT_TEAM.map((member) => (
+              <div key={member.name} className="relative aspect-[4/5] overflow-hidden rounded-[20px] bg-black">
+                <img src={member.img} alt={member.name} className="absolute inset-0 h-full w-full object-cover object-top" />
+                <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+                <span className="absolute inset-x-4 bottom-4 sm:inset-x-6 sm:bottom-6">
+                  <span className="block text-lg font-semibold leading-tight text-white sm:text-[22px]">{member.name}</span>
+                  <span className="mt-1 block text-xs text-white/85 sm:text-sm">{member.role}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+};
+
 export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
   const { showToast } = useToast();
   const { branding } = useBranding();
   const [checkoutPlan, setCheckoutPlan] = useState<Plan | null>(null);
   const [serviceSlug, setServiceSlug] = useState<string | null>(() => readSlugFromHash());
+  const [aboutOpen, setAboutOpen] = useState(() => readAboutFromHash());
   const [servicesMenuOpen, setServicesMenuOpen] = useState(false);
   const [showHeader, setShowHeader] = useState(true);
   const [cursorDotOn, setCursorDotOn] = useState(false);
@@ -314,10 +547,11 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
   const statementTwoRef = useRef<HTMLDivElement>(null);
   const activeService = serviceSlug ? SERVICES.find((service) => service.slug === serviceSlug) || null : null;
 
-  // Service page follows the URL hash, so browser Back returns to the landing page.
+  // Service and About views follow the URL hash, so browser Back returns to the landing page.
   useEffect(() => {
     const sync = () => {
       setServiceSlug(readSlugFromHash());
+      setAboutOpen(readAboutFromHash());
       window.scrollTo({ top: 0, behavior: 'auto' });
     };
     window.addEventListener('popstate', sync);
@@ -330,14 +564,24 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
 
   const openService = (slug: string) => {
     setServicesMenuOpen(false);
+    setAboutOpen(false);
     window.history.pushState(null, '', `#service/${slug}`);
     setServiceSlug(slug);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const openAbout = () => {
+    setServicesMenuOpen(false);
+    setServiceSlug(null);
+    setAboutOpen(true);
+    window.history.pushState(null, '', '#about-us');
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   const closeService = (thenScrollTo?: string) => {
     window.history.pushState(null, '', `${window.location.pathname}${window.location.search}`);
     setServiceSlug(null);
+    setAboutOpen(false);
     if (thenScrollTo) {
       window.setTimeout(() => {
         document.getElementById(thenScrollTo)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -569,7 +813,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
       window.removeEventListener('load', onResize);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [serviceSlug]);
+  }, [serviceSlug, aboutOpen]);
 
   // Approach cards slide up into place, one after the other, as they scroll into view.
   useEffect(() => {
@@ -598,7 +842,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
     );
     targets.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [serviceSlug]);
+  }, [serviceSlug, aboutOpen]);
 
   // Black dot cursor that follows the pointer on the landing page.
   useEffect(() => {
@@ -680,7 +924,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
   };
 
   const scrollTo = (id: string) => {
-    if (activeService) {
+    if (activeService || aboutOpen) {
       closeService(id);
       return;
     }
@@ -726,7 +970,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
             >
               Services
             </button>
-            <button type="button" onMouseEnter={() => setServicesMenuOpen(false)} onClick={() => scrollTo('about')} className="transition hover:text-black">About Us</button>
+            <button type="button" onMouseEnter={() => setServicesMenuOpen(false)} onClick={openAbout} className="transition hover:text-black">About Us</button>
             <button type="button" onMouseEnter={() => setServicesMenuOpen(false)} onClick={() => scrollTo('pricing')} className="transition hover:text-black">Pricing</button>
             <button type="button" onMouseEnter={() => setServicesMenuOpen(false)} onClick={() => scrollTo('cases')} className="transition hover:text-black">Case Studies</button>
           </nav>
@@ -787,6 +1031,8 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
           onOpen={openService}
           onTalk={() => scrollTo('pricing')}
         />
+      ) : aboutOpen ? (
+        <AboutPage onBack={() => closeService()} onJoin={() => scrollTo('pricing')} />
       ) : (
       <>
       {/* Hero image band — continuous right-to-left loop */}
@@ -840,7 +1086,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
           </button>
           <button
             type="button"
-            onClick={() => scrollTo('about')}
+            onClick={openAbout}
             className="rounded-full border border-black px-7 py-3.5 text-sm font-semibold text-black transition hover:bg-black hover:text-white"
           >
             Learn More
@@ -1280,7 +1526,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({ onSignIn }) => {
             <ul className="mt-4 space-y-3 text-sm text-black/75">
               <li><a href="#top" className="hover:text-black">Home</a></li>
               <li><button type="button" onClick={() => scrollTo('services')} className="hover:text-black">Services</button></li>
-              <li><button type="button" onClick={() => scrollTo('about')} className="hover:text-black">About Us</button></li>
+              <li><button type="button" onClick={openAbout} className="hover:text-black">About Us</button></li>
               <li><button type="button" onClick={() => scrollTo('pricing')} className="hover:text-black">Pricing</button></li>
               <li><button type="button" onClick={() => scrollTo('contact')} className="hover:text-black">Contact</button></li>
               <li><button type="button" onClick={onSignIn} className="hover:text-black">Sign in</button></li>
