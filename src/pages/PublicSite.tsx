@@ -68,7 +68,7 @@ const SERVICES: ServiceItem[] = [
     title: 'Recovery & Collection Operations',
     text: 'Track bank and MNC files, agents, collections and reports in one clear workspace.',
     img: asset('images/team.jpg'),
-    heroImg: asset('images/team.jpg'),
+    heroImg: asset('images/service-recovery.jpg'),
     strategyImg: asset('images/challenge.jpg'),
     capabilitiesIntro:
       'We help banks, NBFIs and recovery agencies run every file, agent and collection from one clear workspace. Our team combines field experience with simple digital tools, so your staff spend less time on paper and more time on recovery.',
@@ -89,8 +89,8 @@ const SERVICES: ServiceItem[] = [
     title: 'Live Field Tracking',
     text: 'See agent locations, device sessions and visit updates across your team as work happens.',
     img: asset('images/hero-3.jpg'),
-    heroImg: asset('images/hero-3.jpg'),
-    strategyImg: asset('images/hero-1.jpg'),
+    heroImg: asset('images/service-tracking.jpg'),
+    strategyImg: asset('images/handshake.jpg'),
     capabilitiesIntro:
       'Field work should not be a black box. Our live tracking shows where your agents are, which cases they visit and when they check in. Managers can support the field team in real time and answer client questions with facts.',
     capabilities: [
@@ -110,8 +110,8 @@ const SERVICES: ServiceItem[] = [
     title: 'Plan & Access Control',
     text: 'Give every company clear roles, expiry dates and automatic lock rules you can trust.',
     img: asset('images/challenge.jpg'),
-    heroImg: asset('images/challenge.jpg'),
-    strategyImg: asset('images/handshake.jpg'),
+    heroImg: asset('images/service-access.jpg'),
+    strategyImg: asset('images/team.jpg'),
     capabilitiesIntro:
       'Each company on the platform gets its own space, roles and plan. You decide who can see files, assign work or view reports. Our plan rules check the date and time and lock the workspace when a plan ends.',
     capabilities: [
@@ -211,7 +211,7 @@ const ServiceDetail: React.FC<ServiceDetailProps> = ({ service, others, onBack, 
         </h1>
         <p className="mx-auto mt-5 max-w-[640px] text-[15px] leading-7 text-black/75 sm:text-[17px]">{service.text}</p>
       </div>
-      <div data-scroll-zoom className="mt-10 aspect-[4/3] overflow-hidden rounded-[26px] sm:aspect-[21/9]">
+      <div className="mt-10 aspect-[16/10] overflow-hidden rounded-[26px] sm:aspect-[16/9]">
         <img src={service.heroImg} alt={service.title} className="h-full w-full object-cover" />
       </div>
     </section>
@@ -280,7 +280,7 @@ const ServiceDetail: React.FC<ServiceDetailProps> = ({ service, others, onBack, 
             data-scroll-zoom
             className="group relative block aspect-[16/11] w-full overflow-hidden rounded-[22px] bg-black text-left"
           >
-            <img src={other.img} alt={other.title} className="absolute inset-0 h-full w-full object-cover" />
+            <img src={other.heroImg} alt={other.title} className="absolute inset-0 h-full w-full object-cover" />
             <span className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/10 to-black/85" />
             <span className="relative flex h-full flex-col justify-between p-6 sm:p-7">
               <span className="flex items-start justify-between gap-3">
